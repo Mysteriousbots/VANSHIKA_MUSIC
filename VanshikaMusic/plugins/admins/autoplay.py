@@ -1,0 +1,166 @@
+# -----------------------------------------------
+# 🔸 VanshikaMusic Project
+# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
+# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 📅 Copyright © 2026 – All Rights Reserved
+#
+# 📖 License:
+# This source code is open for educational and non-commercial use ONLY.
+# You are required to retain this credit in all copies or substantial portions of this file.
+# Commercial use, redistribution, or removal of this notice is strictly prohibited
+# without prior written permission from the author.
+#
+# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
+# -----------------------------------------------
+
+from pyrogram import filters
+from pyrogram.enums import ButtonStyle, ChatMemberStatus
+from pyrogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
+
+from VanshikaMusic import app
+from VanshikaMusic.core.mongo import mongodb
+from VanshikaMusic.misc import SUDOERS
+from VanshikaMusic.utils.inline.play import autoplay_inline_button, set_autoplay_cache
+from config import BANNED_USERS
+
+autoplay_db = mongodb.autoplay
+
+
+async def is_autoplay(chat_id: int) -> bool:
+    data = await autoplay_db.find_one({"chat_id": chat_id})
+    enabled = bool(data and data.get("enabled", False))
+    set_autoplay_cache(chat_id, enabled)
+    return enabled
+
+
+async def autoplay_on(chat_id: int):
+    await autoplay_db.update_one(
+        {"chat_id": chat_id},
+        {"$set": {"enabled": True}},
+        upsert=True,
+    )
+    set_autoplay_cache(chat_id, True)
+
+
+async def autoplay_off(chat_id: int):
+    await autoplay_db.update_one(
+        {"chat_id": chat_id},
+        {"$set": {"enabled": False}},
+        upsert=True,
+    )
+    set_autoplay_cache(chat_id, False)
+
+
+def _autoplay_text(mode: bool) -> str:
+    status = "ᴇɴᴀʙʟᴇᴅ" if mode else "ᴅɪsᴀʙʟᴇᴅ"
+    return (
+        "🔄 <b>ᴀᴜᴛᴏᴘʟᴀʏ ᴍᴏᴅᴇ</b>\n\n"
+        "ᴛᴜʀɴ ᴛʜɪs ᴏɴ ᴛᴏ ᴋᴇᴇᴘ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ᴠɪʙɪɴɢ. "
+        "ᴀꜰᴛᴇʀ ᴛʜᴇ ǫᴜᴇᴜᴇ ꜰɪɴɪsʜᴇs ᴏʀ ʏᴏᴜ sᴋɪᴘ, "
+        "ᴘᴏᴘᴜʟᴀʀ ʜɪɴᴅɪ ʜɪᴛs ᴡɪʟʟ ᴘʟᴀʏ ɴᴏɴ-sᴛᴏᴘ.\n\n"
+        f"<b>sᴛᴀᴛᴜs:</b> <code>{status}</code>"
+    )
+
+
+def _autoplay_markup(chat_id: int, mode: bool) -> InlineKeyboardMarkup:
+    btn_text = "🎶 ᴀᴜᴛᴏᴘʟᴀʏ: ᴇɴᴀʙʟᴇᴅ" if mode else "🎶 ᴀᴜᴛᴏᴘʟᴀʏ: ᴅɪsᴀʙʟᴇᴅ"
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    text=btn_text,
+                    callback_data=f"autoplay_toggle|{chat_id}",
+                    style=ButtonStyle.DEFAULT,
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🗑",
+                    callback_data="close",
+                    style=ButtonStyle.DEFAULT,
+                )
+            ],
+        ]
+    )
+
+
+async def _is_admin(chat_id: int, user_id: int) -> bool:
+    if user_id in SUDOERS:
+        return True
+    try:
+        member = await app.get_chat_member(chat_id, user_id)
+        return member.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER)
+    except Exception:
+        return False
+
+
+@app.on_message(filters.command(["autoplay"]) & filters.group & ~BANNED_USERS)
+async def autoplay_command(client, message: Message):
+    if not message.from_user or not await _is_admin(message.chat.id, message.from_user.id):
+        return await message.reply_text("❌ <b>ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴀᴜᴛᴏᴘʟᴀʏ.</b>")
+
+    chat_id = message.chat.id
+    mode = await is_autoplay(chat_id)
+    await message.reply_text(
+        _autoplay_text(mode),
+        reply_markup=_autoplay_markup(chat_id, mode),
+    )
+
+
+@app.on_callback_query(filters.regex(r"^autoplay_toggle\|") & ~BANNED_USERS)
+async def autoplay_toggle_cb(client, CallbackQuery: CallbackQuery):
+    chat_id = int(CallbackQuery.data.split("|")[1])
+    check_chat = CallbackQuery.message.chat.id if CallbackQuery.message else chat_id
+
+    if not CallbackQuery.from_user or not await _is_admin(
+        check_chat, CallbackQuery.from_user.id
+    ):
+        return await CallbackQuery.answer(
+            "❌ ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴛᴏɢɢʟᴇ ᴀᴜᴛᴏᴘʟᴀʏ!",
+            show_alert=True,
+        )
+
+    mode = await is_autoplay(chat_id)
+    if mode:
+        await autoplay_off(chat_id)
+        new_mode = False
+        toast = "🔁 ᴀᴜᴛᴏᴘʟᴀʏ : ᴏꜰꜰ"
+    else:
+        await autoplay_on(chat_id)
+        new_mode = True
+        toast = "🔁 ᴀᴜᴛᴏᴘʟᴀʏ : ᴏɴ"
+
+    await CallbackQuery.answer(toast, show_alert=False)
+
+    # Agar Now Playing photo par button dabaya gaya hai toh sirf button update karo
+    if CallbackQuery.message and CallbackQuery.message.photo:
+        markup = CallbackQuery.message.reply_markup
+        if markup and markup.inline_keyboard:
+            rows = []
+            for row in markup.inline_keyboard:
+                new_row = []
+                for btn in row:
+                    if btn.callback_data and btn.callback_data.startswith("autoplay_toggle|"):
+                        new_row.append(autoplay_inline_button(chat_id))
+                    else:
+                        new_row.append(btn)
+                rows.append(new_row)
+            try:
+                await CallbackQuery.message.edit_reply_markup(
+                    reply_markup=InlineKeyboardMarkup(rows)
+                )
+            except Exception:
+                pass
+    else:
+        try:
+            await CallbackQuery.message.edit_text(
+                _autoplay_text(new_mode),
+                reply_markup=_autoplay_markup(chat_id, new_mode),
+            )
+        except Exception:
+            pass
