@@ -1,34 +1,70 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
+import asyncio
+import inspect
 import os
 from random import randint
 from typing import Union
 
-from pyrogram.types import InlineKeyboardMarkup
+from pyrogram.enums import ButtonStyle
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 import config
 from VanshikaMusic import Carbon, YouTube, app
-from VanshikaMusic.core.call import Vanshika
+from VanshikaMusic.core.call import Vanshika, _cache_download, _cache_upload_bg
 from VanshikaMusic.misc import db
 from VanshikaMusic.utils.database import add_active_video_chat, is_active_chat
 from VanshikaMusic.utils.exceptions import AssistantErr
-from VanshikaMusic.utils.inline import aq_markup, close_markup, stream_markup
+from VanshikaMusic.utils.inline import close_markup, stream_markup
 from VanshikaMusic.utils.pastebin import VanshikaBin
 from VanshikaMusic.utils.stream.queue import put_queue, put_queue_index
 from VanshikaMusic.utils.thumbnails import gen_thumb
+
+_HAS_BTN_ICON = (
+    "icon_custom_emoji_id"
+    in inspect.signature(InlineKeyboardButton.__init__).parameters
+)
+
+
+def _q_btn(text, eid=None, **kw):
+    if _HAS_BTN_ICON and eid:
+        kw["icon_custom_emoji_id"] = str(eid)
+    return InlineKeyboardButton(text=text, **kw)
+
+
+def _queue_playnow_markup(_, chat_id: int, qid: str):
+    return [
+        [
+            _q_btn(
+                text="ᴘʟᴀʏ ɴᴏᴡ",
+                eid="5222472119295684375",
+                callback_data=f"PlayNow|{chat_id}|{qid}",
+                style=ButtonStyle.DANGER,
+            )
+        ],
+        [
+            _q_btn(
+                text=_["CLOSE_BUTTON"],
+                eid="5397982951369622729",
+                callback_data="close",
+                style=ButtonStyle.DEFAULT,
+            )
+        ],
+    ]
+
+
+def _attach_qid(chat_id: int) -> str:
+    qid = str(randint(100000, 999999))
+    try:
+        if db.get(chat_id):
+            db[chat_id][-1]["qid"] = qid
+    except Exception:
+        pass
+    return qid
 
 
 async def stream(
@@ -80,6 +116,7 @@ async def stream(
                     user_id,
                     "video" if video else "audio",
                 )
+                _attach_qid(chat_id)
                 position = len(db.get(chat_id)) - 1
                 count += 1
                 msg += f"{count}. {title[:70]}\n"
@@ -88,12 +125,18 @@ async def stream(
                 if not forceplay:
                     db[chat_id] = []
                 status = True if video else None
-                try:
-                    file_path, direct = await YouTube.download(
-                        vidid, mystic, video=status, videoid=True
-                    )
-                except:
-                    raise AssistantErr(_["play_14"])
+                from_cache = False
+                file_path = await _cache_download(vidid, video=bool(video))
+                if file_path:
+                    from_cache = True
+                    direct = True
+                else:
+                    try:
+                        file_path, direct = await YouTube.download(
+                            vidid, mystic, video=status, videoid=True
+                        )
+                    except:
+                        raise AssistantErr(_["play_14"])
                 await Vanshika.join_call(
                     chat_id,
                     original_chat_id,
@@ -113,6 +156,11 @@ async def stream(
                     "video" if video else "audio",
                     forceplay=forceplay,
                 )
+                asyncio.create_task(Vanshika.register_manual_track(chat_id, vidid, title))
+                if not from_cache and os.path.isfile(str(file_path)):
+                    asyncio.create_task(
+                        _cache_upload_bg(vidid, file_path, title, duration_min, bool(video))
+                    )
                 img = await gen_thumb(vidid)
                 button = stream_markup(_, chat_id)
                 run = await app.send_photo(
@@ -152,25 +200,18 @@ async def stream(
         duration_min = result["duration_min"]
         thumbnail = result["thumb"]
         status = True if video else None
-    
+
         current_queue = db.get(chat_id)
-
-        
         if current_queue is not None and len(current_queue) >= 10:
-            return await app.send_message(original_chat_id, "You can't add more than 10 songs to the queue.")
-
-        try:
-            file_path, direct = await YouTube.download(
-                vidid, mystic, videoid=True, video=status
+            return await app.send_message(
+                original_chat_id, "You can't add more than 10 songs to the queue."
             )
-        except:
-            raise AssistantErr(_["play_14"])
 
         if await is_active_chat(chat_id):
             await put_queue(
                 chat_id,
                 original_chat_id,
-                file_path if direct else f"vid_{vidid}",
+                f"vid_{vidid}",
                 title,
                 duration_min,
                 user_name,
@@ -178,14 +219,28 @@ async def stream(
                 user_id,
                 "video" if video else "audio",
             )
+            qid = _attach_qid(chat_id)
             position = len(db.get(chat_id)) - 1
-            button = aq_markup(_, chat_id)
+            button = _queue_playnow_markup(_, chat_id, qid)
             await app.send_message(
                 chat_id=original_chat_id,
                 text=_["queue_4"].format(position, title[:27], duration_min, user_name),
                 reply_markup=InlineKeyboardMarkup(button),
             )
         else:
+            from_cache = False
+            file_path = await _cache_download(vidid, video=bool(video))
+            if file_path:
+                from_cache = True
+                direct = True
+            else:
+                try:
+                    file_path, direct = await YouTube.download(
+                        vidid, mystic, videoid=True, video=status
+                    )
+                except:
+                    raise AssistantErr(_["play_14"])
+
             if not forceplay:
                 db[chat_id] = []
             await Vanshika.join_call(
@@ -207,6 +262,11 @@ async def stream(
                 "video" if video else "audio",
                 forceplay=forceplay,
             )
+            asyncio.create_task(Vanshika.register_manual_track(chat_id, vidid, title))
+            if not from_cache and os.path.isfile(str(file_path)):
+                asyncio.create_task(
+                    _cache_upload_bg(vidid, file_path, title, duration_min, bool(video))
+                )
             img = await gen_thumb(vidid)
             button = stream_markup(_, chat_id)
             run = await app.send_photo(
@@ -238,8 +298,9 @@ async def stream(
                 user_id,
                 "audio",
             )
+            qid = _attach_qid(chat_id)
             position = len(db.get(chat_id)) - 1
-            button = aq_markup(_, chat_id)
+            button = _queue_playnow_markup(_, chat_id, qid)
             await app.send_message(
                 chat_id=original_chat_id,
                 text=_["queue_4"].format(position, title[:27], duration_min, user_name),
@@ -261,6 +322,7 @@ async def stream(
                 "audio",
                 forceplay=forceplay,
             )
+            asyncio.create_task(Vanshika.register_manual_track(chat_id, "", title))
             button = stream_markup(_, chat_id)
             run = await app.send_photo(
                 original_chat_id,
@@ -290,8 +352,9 @@ async def stream(
                 user_id,
                 "video" if video else "audio",
             )
+            qid = _attach_qid(chat_id)
             position = len(db.get(chat_id)) - 1
-            button = aq_markup(_, chat_id)
+            button = _queue_playnow_markup(_, chat_id, qid)
             await app.send_message(
                 chat_id=original_chat_id,
                 text=_["queue_4"].format(position, title[:27], duration_min, user_name),
@@ -313,6 +376,7 @@ async def stream(
                 "video" if video else "audio",
                 forceplay=forceplay,
             )
+            asyncio.create_task(Vanshika.register_manual_track(chat_id, "", title))
             if video:
                 await add_active_video_chat(chat_id)
             button = stream_markup(_, chat_id)
@@ -343,8 +407,9 @@ async def stream(
                 user_id,
                 "video" if video else "audio",
             )
+            qid = _attach_qid(chat_id)
             position = len(db.get(chat_id)) - 1
-            button = aq_markup(_, chat_id)
+            button = _queue_playnow_markup(_, chat_id, qid)
             await app.send_message(
                 chat_id=original_chat_id,
                 text=_["queue_4"].format(position, title[:27], duration_min, user_name),
@@ -405,8 +470,9 @@ async def stream(
                 link,
                 "video" if video else "audio",
             )
+            qid = _attach_qid(chat_id)
             position = len(db.get(chat_id)) - 1
-            button = aq_markup(_, chat_id)
+            button = _queue_playnow_markup(_, chat_id, qid)
             await mystic.edit_text(
                 text=_["queue_4"].format(position, title[:27], duration_min, user_name),
                 reply_markup=InlineKeyboardMarkup(button),
