@@ -7,6 +7,7 @@
 import asyncio
 import base64
 import inspect
+import os
 import random
 
 from pyrogram import filters
@@ -17,6 +18,8 @@ import config
 from VanshikaMusic import LOGGER, YouTube, app
 from VanshikaMusic.core.call import (
     Vanshika,
+    _cache_download,
+    _cache_upload_bg,
     _is_autoplay_enabled,
     _record_history,
     _safe_gen_thumb,
@@ -63,6 +66,195 @@ async def _safe_edit_cb(CallbackQuery, text, reply_markup=None):
             await CallbackQuery.edit_message_caption(text, reply_markup=reply_markup)
         except Exception:
             pass
+
+
+@app.on_callback_query(filters.regex(r"^PlayNow\|") & ~BANNED_USERS)
+@languageCB
+async def play_now_queue_cb(client, CallbackQuery, _):
+    parts = CallbackQuery.data.strip().split("|")
+    if len(parts) < 3:
+        return await CallbackQuery.answer()
+    chat_id = int(parts[1])
+    qid = parts[2]
+
+    if not await is_active_chat(chat_id):
+        return await CallbackQuery.answer(_["general_5"], show_alert=True)
+    if is_autoplay_busy(chat_id):
+        return await CallbackQuery.answer("ʟᴏᴀᴅɪɴɢ ɴᴇxᴛ ᴛʀᴀᴄᴋ...", show_alert=False)
+
+    is_non_admin = await is_nonadmin_chat(CallbackQuery.message.chat.id)
+    if not is_non_admin and CallbackQuery.from_user.id not in SUDOERS:
+        admins = adminlist.get(CallbackQuery.message.chat.id)
+        if not admins:
+            return await CallbackQuery.answer(_["admin_13"], show_alert=True)
+        if CallbackQuery.from_user.id not in admins:
+            return await CallbackQuery.answer(_["admin_14"], show_alert=True)
+
+    check = db.get(chat_id)
+    if not check or len(check) < 2:
+        return await CallbackQuery.answer("ᴛʀᴀᴄᴋ ᴀʟʀᴇᴀᴅʏ ᴘʟᴀʏᴇᴅ ᴏʀ ʀᴇᴍᴏᴠᴇᴅ.", show_alert=True)
+
+    target_idx = None
+    for i in range(1, len(check)):
+        if str(check[i].get("qid", "")) == str(qid):
+            target_idx = i
+            break
+    if target_idx is None:
+        return await CallbackQuery.answer("ᴛʀᴀᴄᴋ ᴀʟʀᴇᴀᴅʏ ᴘʟᴀʏᴇᴅ ᴏʀ ʀᴇᴍᴏᴠᴇᴅ.", show_alert=True)
+
+    try:
+        await CallbackQuery.answer("ᴘʟᴀʏɪɴɢ ɴᴏᴡ...", show_alert=False)
+    except Exception:
+        pass
+
+    target = check.pop(target_idx)
+    current = check.pop(0)
+    if current:
+        _record_history(chat_id, current.get("vidid", ""), current.get("title", ""))
+        try:
+            await auto_clean(current)
+        except Exception:
+            pass
+
+    check.insert(0, target)
+    queued = target["file"]
+    title = (target["title"]).title()
+    user = target["by"]
+    duration = target["dur"]
+    streamtype = target["streamtype"]
+    videoid = target["vidid"]
+    status = True if str(streamtype) == "video" else None
+    db[chat_id][0]["played"] = 0
+
+    mention = CallbackQuery.from_user.mention
+    done_txt = (
+        '<blockquote><emoji id="6172372349476671667">⚡</emoji> '
+        f"<b>ᴘʟᴀʏᴇᴅ ɴᴏᴡ</b>\n<b>• ᴛɪᴛʟᴇ :</b> {title[:27]}\n"
+        f"<b>• ʙʏ :</b> {mention}</blockquote>"
+    )
+
+    if "live_" in queued:
+        n, link = await YouTube.video(videoid, True)
+        if n == 0:
+            return await CallbackQuery.message.reply_text(_["admin_7"].format(title))
+        try:
+            await Vanshika.skip_stream(chat_id, link, video=status)
+        except Exception:
+            return await CallbackQuery.message.reply_text(_["call_6"])
+        img = await _safe_gen_thumb(videoid)
+        button = stream_markup(_, chat_id)
+        cap = _["stream_1"].format(
+            f"https://t.me/{app.username}?start=info_{videoid}",
+            title[:23],
+            duration,
+            user,
+        )
+        run = await CallbackQuery.message.reply_photo(
+            photo=img, caption=cap, reply_markup=InlineKeyboardMarkup(button)
+        )
+        db[chat_id][0]["mystic"] = run
+        db[chat_id][0]["markup"] = "tg"
+    elif "vid_" in queued:
+        mystic = await CallbackQuery.message.reply_text(_["call_7"])
+        from_cache = False
+        file_path = await _cache_download(videoid, video=bool(status))
+        if file_path:
+            from_cache = True
+        else:
+            try:
+                file_path, direct = await YouTube.download(
+                    videoid, mystic, videoid=True, video=status
+                )
+            except Exception:
+                return await mystic.edit_text(_["call_6"])
+        if not file_path:
+            return await mystic.edit_text(_["call_6"])
+        db[chat_id][0]["file"] = file_path
+        try:
+            await Vanshika.skip_stream(chat_id, file_path, video=status)
+        except Exception:
+            return await mystic.edit_text(_["call_6"])
+        asyncio.create_task(Vanshika.register_manual_track(chat_id, videoid, title))
+        if not from_cache and os.path.isfile(str(file_path)):
+            asyncio.create_task(
+                _cache_upload_bg(videoid, file_path, title, duration, bool(status))
+            )
+        img = await _safe_gen_thumb(videoid)
+        button = stream_markup(_, chat_id)
+        try:
+            await mystic.delete()
+        except Exception:
+            pass
+        cap = _["stream_1"].format(
+            f"https://t.me/{app.username}?start=info_{videoid}",
+            title[:23],
+            duration,
+            user,
+        )
+        try:
+            run = await CallbackQuery.message.reply_photo(
+                photo=img, caption=cap, reply_markup=InlineKeyboardMarkup(button)
+            )
+        except Exception:
+            run = await CallbackQuery.message.reply_photo(
+                photo=STREAM_IMG_URL,
+                caption=cap,
+                reply_markup=InlineKeyboardMarkup(button),
+            )
+        db[chat_id][0]["mystic"] = run
+        db[chat_id][0]["markup"] = "stream"
+    elif "index_" in queued:
+        try:
+            await Vanshika.skip_stream(chat_id, videoid, video=status)
+        except Exception:
+            return await CallbackQuery.message.reply_text(_["call_6"])
+        button = stream_markup(_, chat_id)
+        run = await CallbackQuery.message.reply_photo(
+            photo=STREAM_IMG_URL,
+            caption=_["stream_2"].format(user),
+            reply_markup=InlineKeyboardMarkup(button),
+        )
+        db[chat_id][0]["mystic"] = run
+        db[chat_id][0]["markup"] = "tg"
+    else:
+        try:
+            await Vanshika.skip_stream(chat_id, queued, video=status)
+        except Exception:
+            return await CallbackQuery.message.reply_text(_["call_6"])
+        asyncio.create_task(Vanshika.register_manual_track(chat_id, videoid, title))
+        button = stream_markup(_, chat_id)
+        if videoid == "telegram":
+            photo = (
+                TELEGRAM_AUDIO_URL
+                if str(streamtype) == "audio"
+                else TELEGRAM_VIDEO_URL
+            )
+            cap = _["stream_1"].format(
+                config.SUPPORT_GROUP, title[:23], duration, user
+            )
+            markup_type = "tg"
+        elif videoid == "soundcloud":
+            photo = SOUNCLOUD_IMG_URL
+            cap = _["stream_1"].format(
+                config.SUPPORT_GROUP, title[:23], duration, user
+            )
+            markup_type = "tg"
+        else:
+            photo = await _safe_gen_thumb(videoid)
+            cap = _["stream_1"].format(
+                f"https://t.me/{app.username}?start=info_{videoid}",
+                title[:23],
+                duration,
+                user,
+            )
+            markup_type = "stream"
+        run = await CallbackQuery.message.reply_photo(
+            photo=photo, caption=cap, reply_markup=InlineKeyboardMarkup(button)
+        )
+        db[chat_id][0]["mystic"] = run
+        db[chat_id][0]["markup"] = markup_type
+
+    await _safe_edit_cb(CallbackQuery, done_txt, reply_markup=close_markup(_))
 
 
 @app.on_callback_query(filters.regex("ADMIN") & ~BANNED_USERS)
@@ -309,16 +501,21 @@ async def del_back_playlist(client, CallbackQuery, _):
             await _safe_edit_cb(CallbackQuery, txt, reply_markup=close_markup(_))
         elif "vid_" in queued:
             mystic = await CallbackQuery.message.reply_text(_["call_7"])
-            try:
-                file_path, direct = await YouTube.download(
-                    videoid,
-                    mystic,
-                    videoid=True,
-                    video=status,
-                )
-            except Exception as e:
-                LOGGER(__name__).warning(f"Callback download error: {e}")
-                return await mystic.edit_text(_["call_6"])
+            from_cache = False
+            file_path = await _cache_download(videoid, video=bool(status))
+            if file_path:
+                from_cache = True
+            else:
+                try:
+                    file_path, direct = await YouTube.download(
+                        videoid,
+                        mystic,
+                        videoid=True,
+                        video=status,
+                    )
+                except Exception as e:
+                    LOGGER(__name__).warning(f"Callback download error: {e}")
+                    return await mystic.edit_text(_["call_6"])
             if not file_path:
                 return await mystic.edit_text(_["call_6"])
             db[chat_id][0]["file"] = file_path
@@ -327,6 +524,10 @@ async def del_back_playlist(client, CallbackQuery, _):
             except Exception as e:
                 LOGGER(__name__).warning(f"Callback skip_stream error: {e}")
                 return await mystic.edit_text(_["call_6"])
+            if not from_cache and os.path.isfile(str(file_path)):
+                asyncio.create_task(
+                    _cache_upload_bg(videoid, file_path, title, duration, bool(status))
+                )
             button = stream_markup(_, chat_id)
             img = await _safe_gen_thumb(videoid)
             try:
