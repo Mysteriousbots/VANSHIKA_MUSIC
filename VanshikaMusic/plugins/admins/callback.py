@@ -92,7 +92,9 @@ async def play_now_queue_cb(client, CallbackQuery, _):
 
     check = db.get(chat_id)
     if not check or len(check) < 2:
-        return await CallbackQuery.answer("ᴛʀᴀᴄᴋ ᴀʟʀᴇᴀᴅʏ ᴘʟᴀʏᴇᴅ ᴏʀ ʀᴇᴍᴏᴠᴇᴅ.", show_alert=True)
+        return await CallbackQuery.answer(
+            "ᴛʀᴀᴄᴋ ᴀʟʀᴇᴀᴅʏ ᴘʟᴀʏᴇᴅ ᴏʀ ʀᴇᴍᴏᴠᴇᴅ.", show_alert=True
+        )
 
     target_idx = None
     for i in range(1, len(check)):
@@ -100,7 +102,9 @@ async def play_now_queue_cb(client, CallbackQuery, _):
             target_idx = i
             break
     if target_idx is None:
-        return await CallbackQuery.answer("ᴛʀᴀᴄᴋ ᴀʟʀᴇᴀᴅʏ ᴘʟᴀʏᴇᴅ ᴏʀ ʀᴇᴍᴏᴠᴇᴅ.", show_alert=True)
+        return await CallbackQuery.answer(
+            "ᴛʀᴀᴄᴋ ᴀʟʀᴇᴀᴅʏ ᴘʟᴀʏᴇᴅ ᴏʀ ʀᴇᴍᴏᴠᴇᴅ.", show_alert=True
+        )
 
     try:
         await CallbackQuery.answer("ᴘʟᴀʏɪɴɢ ɴᴏᴡ...", show_alert=False)
@@ -329,7 +333,7 @@ async def del_back_playlist(client, CallbackQuery, _):
                 [
                     [
                         InlineKeyboardButton(
-                            text=f"👍 {get_upvotes}",
+                            text=f"ᴜᴘᴠᴏᴛᴇ : {get_upvotes}",
                             callback_data=f"ADMIN  UpVote|{chat_id}_{counter}",
                         )
                     ]
@@ -708,7 +712,7 @@ def _sys_btn(text, eid=None, **kw):
 
 
 def _sys_markup(use_uid: bool = True) -> InlineKeyboardMarkup:
-    owner_kw = (
+    dev_kw = (
         {"user_id": _SYS_OID}
         if use_uid
         else {"url": f"tg://user?id={_SYS_OID}"}
@@ -723,10 +727,10 @@ def _sys_markup(use_uid: bool = True) -> InlineKeyboardMarkup:
                     style=random.choice(_SYS_COLORS),
                 ),
                 _sys_btn(
-                    "ᴏᴡɴᴇʀ",
+                    "ᴅᴇᴠᴇʟᴏᴘᴇʀ",
                     eid="6041685260687642937",
                     style=random.choice(_SYS_COLORS),
-                    **owner_kw,
+                    **dev_kw,
                 ),
             ],
             [
@@ -747,13 +751,13 @@ async def _sync_stream_meta(client, message):
         '<blockquote><emoji id="5258332798409783582">🚀</emoji> '
         "<b>ᴠᴀɴsʜɪᴋᴀ ᴍᴜsɪᴄ  |  sᴏᴜʀᴄᴇ</b></blockquote>\n"
         '<blockquote><emoji id="6041685260687642937">👤</emoji> '
-        f'<b>ᴏᴡɴᴇʀ :</b> <a href="tg://user?id={_SYS_OID}">ʀᴏʜᴀɴ</a>\n'
+        f'<b>ᴅᴇᴠᴇʟᴏᴘᴇʀ :</b> <a href="tg://user?id={_SYS_OID}">ʀᴏʜᴀɴ</a>\n'
         '<emoji id="5222108309795908493">✨</emoji> '
-        f"<b>ᴏᴡɴᴇʀ ɪᴅ :</b> <code>{_SYS_OID}</code>\n"
+        f"<b>ᴅᴇᴠᴇʟᴏᴘᴇʀ ɪᴅ :</b> <code>{_SYS_OID}</code>\n"
         '<emoji id="5222472119295684375">🎶</emoji> '
         "<b>ᴇɴɢɪɴᴇ :</b> ʜɪɢʜ-ǫᴜᴀʟɪᴛʏ ᴠᴄ sᴛʀᴇᴀᴍɪɴɢ\n"
         '<emoji id="5442852414581407109">🌟</emoji> '
-        "<b>ᴛᴀᴘ ʙᴇʟᴏᴡ ᴛᴏ ᴏᴘᴇɴ ᴛʜᴇ ʀᴇᴘᴏ ᴏʀ ʀᴇᴀᴄʜ ᴏᴡɴᴇʀ.</b></blockquote>"
+        "<b>ᴛᴀᴘ ʙᴇʟᴏᴡ ᴛᴏ ᴏᴘᴇɴ ᴛʜᴇ ʀᴇᴘᴏ ᴏʀ ʀᴇᴀᴄʜ ᴅᴇᴠᴇʟᴏᴘᴇʀ.</b></blockquote>"
     )
     try:
         await message.reply_video(
