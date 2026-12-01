@@ -58,19 +58,19 @@
 </p>
 
 <p align="center">
-  <a href="https://dashboard.heroku.com/new?template=https://github.com/Mysteriousbots/VanshikaMusic">
+  <a href="https://dashboard.heroku.com/new?template=https://github.com/Mysteriousbots/VANSHIKA_MUSIC">
     <img src="https://img.shields.io/badge/Deploy%20On%20Heroku-430098?style=for-the-badge&logo=heroku&logoColor=white" width="210"/>
   </a>
-  <a href="https://railway.app/new?template=https://github.com/Mysteriousbots/VanshikaMusic">
+  <a href="https://railway.app/new?template=https://github.com/Mysteriousbots/VANSHIKA_MUSIC">
     <img src="https://img.shields.io/badge/Deploy%20On%20Railway-0B0D0E?style=for-the-badge&logo=railway&logoColor=white" width="210"/>
   </a>
 </p>
 
 <p align="center">
-  <a href="https://render.com/deploy?repo=https://github.com/Mysteriousbots/VanshikaMusic">
+  <a href="https://render.com/deploy?repo=https://github.com/Mysteriousbots/VANSHIKA_MUSIC">
     <img src="https://img.shields.io/badge/Deploy%20On%20Render-46E3B7?style=for-the-badge&logo=render&logoColor=black" width="210"/>
   </a>
-  <a href="https://app.koyeb.com/deploy?type=git&repository=github.com/Mysteriousbots/VanshikaMusic&branch=main&name=vanshikamusic">
+  <a href="https://app.koyeb.com/deploy?type=git&repository=github.com/Mysteriousbots/VANSHIKA_MUSIC&branch=main&name=vanshika-music">
     <img src="https://img.shields.io/badge/Deploy%20On%20Koyeb-121212?style=for-the-badge&logo=koyeb&logoColor=white" width="210"/>
   </a>
 </p>
@@ -87,4 +87,4 @@
 
 - **1. Clone & Install Requirements:**
 ```bash
-apt update -y && apt install sudo -y && sudo apt install curl ffmpeg git nano python3-pip tmux -y && cd && rm -rf VanshikaMusic && git clone [https://github.com/Mysteriousbots/VanshikaMusic](https://github.com/Mysteriousbots/VanshikaMusic) && cd VanshikaMusic && pip3 install -r requirements.txt --force-reinstall && tmux
+apt update -y && apt install sudo -y && sudo apt install curl ffmpeg git nano python3-pip tmux -y && cd && rm -rf VANSHIKA_MUSIC && git clone [https://github.com/Mysteriousbots/VANSHIKA_MUSIC](https://github.com/Mysteriousbots/VANSHIKA_MUSIC) && cd VANSHIKA_MUSIC && pip3 install -r requirements.txt --force-reinstall && tmux
