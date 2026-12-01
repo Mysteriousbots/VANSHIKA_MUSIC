@@ -1,77 +1,78 @@
 <p align="center">
-<a href="https://t.me/MYSTERIOUSXBOTS"><img src="https://files.catbox.moe/3hwjgi.jpg" height="270" width="480" alt="VanshikaMusic"/></a>
+  <img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif"/>
+</p>
+
+<h2 align="center">
+    ───「 ᴠᴀɴsʜɪᴋᴀ ᴍᴜsɪᴄ 」───
+</h2>
+
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif"/>
 </p>
 
 <p align="center">
-<b>VanshikaMusic</b><br/>
-VanshikaMusic is an advanced, powerful & multi-featured Telegram vc streaming bot.
+  <img src="https://readme-typing-svg.herokuapp.com?font=Fira+Code&weight=700&size=28&pause=1000&color=FF0033&center=true&vCenter=true&width=435&lines=%F0%9D%90%8C%CA%8Fs%E1%B4%9B%E1%B4%87%CA%80%C9%AA%E1%B4%8F%E1%B4%9Cs+%F0%9D%90%81%E1%B4%8F%E1%B4%9Bs;%F0%9D%90%95%E1%B4%80%C9%B4s%CA%9C%C9%AA%E1%B4%8B%E1%B4%80+%F0%9D%90%8C%E1%B4%9Cs%C9%AA%E1%B4%84" alt="Mysterious Bots" />
 </p>
 
-<h2>🤖 VanshikaMusic Info</h2>
-<p title="VanshikaMusic">VanshikaMusic is an open-source Telegram multi-featured vc streaming bot developed by using the Python programming language and Pyrogram MTProto client library of the Telegram API and PyTgCalls library, a secure and reliable way to interact with the Telegram platform.</p>
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif"/>
+</p>
 
+<p align="center">
+  <a href="https://t.me/MYSTERIOUSXBOTS">
+    <img src="https://files.catbox.moe/3hwjgi.jpg" width="420" alt="VanshikaMusic">
+  </a>
+</p>
 
-## 🚀 Heroku Deployment
+<p align="center">
+  <b>ᴠᴀɴsʜɪᴋᴀ ᴍᴜsɪᴄ</b> ɪs ᴀɴ ᴀᴅᴠᴀɴᴄᴇᴅ, ᴘᴏᴡᴇʀғᴜʟ & ᴍᴜʟᴛɪ-ғᴇᴀᴛᴜʀᴇᴅ ᴛᴇʟᴇɢʀᴀᴍ ᴠᴄ sᴛʀᴇᴀᴍɪɴɢ ʙᴏᴛ.
+</p>
 
-Click the button below to easily deploy **Dns Music Bot** on Heroku!
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif"/>
+</p>
 
-> If you encounter an error during app creation, try forking the repository first.
+<h3 align="center">
+    ─「 🤖 ᴠᴀɴsʜɪᴋᴀ ᴍᴜsɪᴄ ɪɴғᴏ 」─
+</h3>
 
-<a href="https://dashboard.heroku.com/new?template=https://github.com/Mysteriousbots/VanshikaMusic.git"><img src="https://img.shields.io/badge/Deploy%20To%20Heroku-red?style=for-the-badge&logo=heroku" width="200"/></a>
+<p align="center">
+  <b>VanshikaMusic</b> is an open-source Telegram multi-featured VC streaming bot developed using Python, the <b>Pyrogram</b> MTProto client library, and the <b>PyTgCalls</b> library — providing a fast, secure, and reliable music streaming experience on Telegram.
+</p>
 
-.......
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif"/>
+</p>
 
-<h2>♨️ Host VanshikaMusic On VPS Server</h2>
+<p align="center">
+  <b>𝗗𝗘𝗣𝗟𝗢𝗬𝗠𝗘𝗡𝗧 𝗠𝗘𝗧𝗛𝗢𝗗𝗦</b>
+</p>
 
+<h3 align="center">
+    ─「 🚀 ᴅᴇᴩʟᴏʏ ᴏɴ ʜᴇʀᴏᴋᴜ 」─
+</h3>
 
-**1. At First Copy & Paste Below Command.**
+<p align="center">
+  Click the button below to easily deploy <b>VanshikaMusic</b> on Heroku!<br>
+  <i>(If you encounter an error during app creation, try forking the repository first.)</i>
+</p>
 
-```apt update -y && apt install sudo -y && sudo apt install curl ffmpeg git nano python3-pip tmux -y && cd && rm -rf VanshikaMusic && git clone https://github.com/Mysteriousbots/VanshikaMusic && cd VanshikaMusic && pip3 install -r requirements.txt --force-reinstall && tmux```
+<p align="center">
+  <a href="https://dashboard.heroku.com/new?template=https://github.com/Mysteriousbots/VanshikaMusic">
+    <img src="https://img.shields.io/badge/Deploy%20On%20Heroku-red?style=for-the-badge&logo=heroku&logoColor=white" width="220" height="38.45"/>
+  </a>
+</p>
 
+<h2 align="center">🚩🚩 ᴊᴀɪ sʜʀᴇᴇ ʀᴀᴍ 🚩🚩</h2>
 
-**2. Now Run This Command & Add Your Variables.**
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif"/>
+</p>
 
-```nano Config.env```
+<h3 align="center">
+    ─「 ♨️ ᴅᴇᴩʟᴏʏ ᴏɴ ʟᴏᴄᴀʟ ʜᴏsᴛ / ᴠᴩs 」─
+</h3>
 
-
-**Required Variables !**
-
-`API_ID`
-
-`API_HASH`
-
-`BOT_TOKEN`
-
-`STRING_SESSION`
-
-`MONGO_URL`
-
-`OWNER_ID`
-
-`LOG_GROUP_ID`
-
-`START_IMAGE_URL`
-
-
-**3. Now Run Your Bot in Background.**
-
-```python3 -m VanshikaMusic```
-
-
-**4. Now Exit From tmux & Close Your Vps & Enjoy**
-
-```ctrl + b + d```
-
-
-<h2>🤝 Contributing</h2>
-<p title="Contributing">As VanshikaMusic is an open-source project, all kinds of contributions are respectfully welcomed, and I also extend my sincere thanks to all contributors.</p>
-
-<h2>🌐 Updates & Support</h2>
-<p title="Support">You can join VanshikaMusic's official Telegram channel and group on Telegram for any updates and support-related issues of VanshikaMusic.</p>
-
-- Telegram Updates: [**`@MYSTERIOUSXBOTS`**](https://t.me/MYSTERIOUSXBOTS)
-- Telegram Support: [**`@MusicXUpdate`**](https://t.me/MusicXUpdate)
-
-<h2>📑 Credits</h2>
-
-Developed & maintained by [**Ronak**](https://github.com/Mysteriousbots) — Telegram: [**@Oyeronak**](https://t.me/Oyeronak)
+- **1. Clone & Install Requirements:**
+```bash
+apt update -y && apt install sudo -y && sudo apt install curl ffmpeg git nano python3-pip tmux -y && cd && rm -rf VanshikaMusic && git clone [https://github.com/Mysteriousbots/VanshikaMusic](https://github.com/Mysteriousbots/VanshikaMusic) && cd VanshikaMusic && pip3 install -r requirements.txt --force-reinstall && tmux
