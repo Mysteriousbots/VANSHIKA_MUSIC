@@ -6,7 +6,6 @@
 
 import asyncio
 import inspect
-import random
 
 from pyrogram import filters
 from pyrogram.enums import ButtonStyle, ChatMemberStatus
@@ -35,47 +34,8 @@ _HAS_ICON = (
     in inspect.signature(InlineKeyboardButton.__init__).parameters
 )
 
-_JOIN_HEAD_EMOJIS = [
-    ("5926907555396718571", "🔥"),
-    ("5933749305155260825", "🎧"),
-    ("5206587423269593472", "🌈"),
-    ("5134202243486057363", "💫"),
-    ("5116414868357907335", "🔥"),
-]
-_JOIN_USER_EMOJIS = [
-    ("5926991217064676693", "🦋"),
-    ("5294472504369239460", "🦋"),
-    ("5406747815684625779", "🦋"),
-    ("5202087689112790102", "❤️"),
-    ("4911656069207426158", "💘"),
-]
-_JOIN_META_EMOJIS = [
-    ("5219834485389927168", "✨"),
-    ("5929509352095354418", "🎺"),
-    ("5933723668495470258", "💙"),
-    ("5172834782823842584", "✨"),
-]
-_LEAVE_EMOJIS = [
-    ("5407085262675138025", "🌙"),
-    ("4916035479855432890", "🌙"),
-    ("5413390588198265552", "💤"),
-]
-_LEAVE_TAIL_EMOJIS = [
-    ("4904862405902730286", "🕊️"),
-    ("5444982808554522716", "☺️"),
-    ("5134202243486057363", "💫"),
-]
-_BTN_JOIN_EMOJIS = [
-    "5933749305155260825",
-    "5926907555396718571",
-    "5174924430442234980",
-    "5929509352095354418",
-]
-
-
-def _em(pool):
-    eid, ch = random.choice(pool)
-    return f'<emoji id="{eid}">{ch}</emoji>'
+_VC_EMOJI_ID = "5933749305155260825"
+_LEAVE_EMOJI_ID = "5407085262675138025"
 
 
 def _btn(text, eid=None, **kw):
@@ -114,16 +74,11 @@ async def _is_admin(chat_id: int, user_id: int) -> bool:
 
 def _vclog_text(mode: bool) -> str:
     status = "ᴇɴᴀʙʟᴇᴅ" if mode else "ᴅɪsᴀʙʟᴇᴅ"
-    icon = (
-        '<emoji id="5084979757905347540">✅</emoji>'
-        if mode
-        else '<emoji id="5927022501606460935">🚫</emoji>'
-    )
     return (
-        '<blockquote><emoji id="5933749305155260825">🎧</emoji> '
+        f'<blockquote><emoji id="{_VC_EMOJI_ID}">🎧</emoji> '
         "<b>ᴠᴄ ʟᴏɢɢᴇʀ</b>\n\n"
         "sᴇɴᴅs ᴀʟᴇʀᴛs ᴡʜᴇɴ ᴍᴇᴍʙᴇʀs ᴊᴏɪɴ ᴏʀ ʟᴇᴀᴠᴇ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ.\n\n"
-        f"{icon} <b>sᴛᴀᴛᴜs :</b> <code>{status}</code></blockquote>"
+        f"<b>• sᴛᴀᴛᴜs :</b> <code>{status}</code></blockquote>"
     )
 
 
@@ -212,16 +167,18 @@ async def _get_vc_url(chat_id: int) -> str:
     return vc_url
 
 
-async def _join_vc_markup(chat_id: int) -> InlineKeyboardMarkup:
+async def _join_vc_markup(
+    chat_id: int, style: ButtonStyle = ButtonStyle.SUCCESS
+) -> InlineKeyboardMarkup:
     vc_url = await _get_vc_url(chat_id)
     return InlineKeyboardMarkup(
         [
             [
                 _btn(
                     text="ᴊᴏɪɴ ᴠᴄ",
-                    eid=random.choice(_BTN_JOIN_EMOJIS),
+                    eid=_VC_EMOJI_ID,
                     url=vc_url,
-                    style=ButtonStyle.SUCCESS,
+                    style=style,
                 )
             ]
         ]
@@ -244,8 +201,8 @@ def _get_skip_ids() -> set:
 async def vclogger_cmd(client, message: Message):
     if not message.from_user or not await _is_admin(message.chat.id, message.from_user.id):
         return await message.reply_text(
-            '<emoji id="5116116063188157350">🥷</emoji> '
-            "<b>ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴠᴄ ʟᴏɢɢᴇʀ.</b>"
+            '<blockquote><emoji id="5116116063188157350">🥷</emoji> '
+            "<b>ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴠᴄ ʟᴏɢɢᴇʀ.</b></blockquote>"
         )
 
     chat_id = message.chat.id
@@ -297,10 +254,10 @@ async def vc_started_handler(client, message: Message):
     if not await is_vclog_enabled(message.chat.id):
         return
     try:
-        join_btn = await _join_vc_markup(message.chat.id)
+        join_btn = await _join_vc_markup(message.chat.id, ButtonStyle.SUCCESS)
         msg = await message.reply_text(
-            f'{_em(_JOIN_HEAD_EMOJIS)} <b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ɪs ɴᴏᴡ ʟɪᴠᴇ</b> '
-            '<emoji id="5219834485389927168">✨</emoji>',
+            f'<blockquote><emoji id="{_VC_EMOJI_ID}">🎧</emoji> '
+            "<b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ sᴛᴀʀᴛᴇᴅ</b></blockquote>",
             reply_markup=join_btn,
         )
         asyncio.create_task(_auto_delete(msg, 8))
@@ -315,7 +272,8 @@ async def vc_ended_handler(client, message: Message):
         return
     try:
         msg = await message.reply_text(
-            f'{_em(_LEAVE_EMOJIS)} <b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ᴇɴᴅᴇᴅ</b> {_em(_LEAVE_TAIL_EMOJIS)}'
+            f'<blockquote><emoji id="{_LEAVE_EMOJI_ID}">🌙</emoji> '
+            "<b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ᴇɴᴅᴇᴅ</b></blockquote>"
         )
         asyncio.create_task(_auto_delete(msg, 8))
     except Exception:
@@ -334,10 +292,10 @@ async def vc_invited_handler(client, message: Message):
     inviter = message.from_user.mention if message.from_user else "ᴀᴅᴍɪɴ"
     invited = ", ".join(u.mention for u in users[:5])
     try:
-        join_btn = await _join_vc_markup(message.chat.id)
+        join_btn = await _join_vc_markup(message.chat.id, ButtonStyle.SUCCESS)
         msg = await message.reply_text(
-            f'{_em(_JOIN_USER_EMOJIS)} <b>{inviter}</b> ɪɴᴠɪᴛᴇᴅ <b>{invited}</b> ᴛᴏ ᴠᴄ '
-            f'{_em(_JOIN_META_EMOJIS)}',
+            f'<blockquote><emoji id="{_VC_EMOJI_ID}">🎧</emoji> '
+            f"<b>{inviter}</b> ɪɴᴠɪᴛᴇᴅ <b>{invited}</b> ᴛᴏ ᴠᴄ.</blockquote>",
             reply_markup=join_btn,
         )
         asyncio.create_task(_auto_delete(msg, 8))
@@ -388,13 +346,17 @@ async def _vc_participant_watcher():
                     _VC_MEMBERS[chat_id] = current_ids
 
                     if joined:
-                        join_btn = await _join_vc_markup(target_chat)
+                        join_btn = await _join_vc_markup(
+                            target_chat, ButtonStyle.SUCCESS
+                        )
                         for uid in list(joined)[:3]:
                             mention, role = await _get_user_meta(target_chat, uid)
                             text = (
-                                f"{_em(_JOIN_HEAD_EMOJIS)} <b>ᴊᴏɪɴᴇᴅ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ</b>\n"
-                                f"{_em(_JOIN_USER_EMOJIS)} <b>ᴜsᴇʀ :</b> {mention}\n"
-                                f"{_em(_JOIN_META_EMOJIS)} <b>ɪᴅ :</b> <code>{uid}</code>  •  <b>ᴀᴜᴛʜ :</b> {role}"
+                                f'<blockquote><emoji id="{_VC_EMOJI_ID}">🎧</emoji> '
+                                "<b>ᴊᴏɪɴᴇᴅ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ</b>\n\n"
+                                f"<b>• ᴜsᴇʀ :</b> {mention}\n"
+                                f"<b>• ɪᴅ :</b> <code>{uid}</code>\n"
+                                f"<b>• ᴀᴜᴛʜ :</b> {role}</blockquote>"
                             )
                             try:
                                 sent = await app.send_message(
@@ -406,17 +368,27 @@ async def _vc_participant_watcher():
                             except Exception:
                                 pass
 
-                    for uid in list(left)[:3]:
-                        mention, _role = await _get_user_meta(target_chat, uid)
-                        text = (
-                            f"{_em(_LEAVE_EMOJIS)} {mention} "
-                            f"<b>ʟᴇꜰᴛ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ</b> {_em(_LEAVE_TAIL_EMOJIS)}"
+                    if left:
+                        leave_btn = await _join_vc_markup(
+                            target_chat, ButtonStyle.PRIMARY
                         )
-                        try:
-                            sent = await app.send_message(target_chat, text)
-                            asyncio.create_task(_auto_delete(sent, 8))
-                        except Exception:
-                            pass
+                        for uid in list(left)[:3]:
+                            mention, _role = await _get_user_meta(target_chat, uid)
+                            text = (
+                                f'<blockquote><emoji id="{_LEAVE_EMOJI_ID}">🌙</emoji> '
+                                "<b>ʟᴇꜰᴛ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ</b>\n\n"
+                                f"<b>• ᴜsᴇʀ :</b> {mention}\n"
+                                f"<b>• ɪᴅ :</b> <code>{uid}</code></blockquote>"
+                            )
+                            try:
+                                sent = await app.send_message(
+                                    target_chat,
+                                    text,
+                                    reply_markup=leave_btn,
+                                )
+                                asyncio.create_task(_auto_delete(sent, 8))
+                            except Exception:
+                                pass
                 except Exception:
                     continue
         except Exception as e:
