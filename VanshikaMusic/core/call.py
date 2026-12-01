@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Union
 
+import aiohttp
 from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup
 from pytgcalls import PyTgCalls, StreamType
@@ -61,16 +62,144 @@ counter = {}
 autoplay_history = {}
 autoplay_title_history = {}
 autoplay_history_loaded = set()
-autoplay_used_pool = {}
+autoplay_buffer = {}
 autoplay_vibe = {}
 autoplay_generated_vids = {}
+autoplay_used_queries = {}
 autoplay_busy = set()
 
 autoplay_history_db = mongodb.autoplay_history
+audio_cache_db = mongodb.audio_cache
+bot_settings_db = mongodb.bot_settings
+
+_CACHE_CHANNEL_ID = None
+_CACHE_LOADED = False
+_UPLOADING_VIDS = set()
 
 
 def is_autoplay_busy(chat_id: int) -> bool:
     return int(chat_id) in autoplay_busy
+
+
+async def get_cache_channel():
+    global _CACHE_CHANNEL_ID, _CACHE_LOADED
+    if not _CACHE_LOADED:
+        _CACHE_LOADED = True
+        try:
+            doc = await bot_settings_db.find_one({"_id": "cache_channel"})
+            if doc and doc.get("channel_id"):
+                _CACHE_CHANNEL_ID = int(doc["channel_id"])
+        except Exception as e:
+            LOGGER(__name__).warning(f"Cache channel load error: {e}")
+        if not _CACHE_CHANNEL_ID:
+            env_val = getattr(config, "CACHE_CHANNEL_ID", None) or os.getenv(
+                "CACHE_CHANNEL_ID"
+            )
+            if env_val:
+                try:
+                    _CACHE_CHANNEL_ID = int(str(env_val).strip())
+                except Exception:
+                    pass
+    return _CACHE_CHANNEL_ID
+
+
+async def set_cache_channel(channel_id):
+    global _CACHE_CHANNEL_ID, _CACHE_LOADED
+    _CACHE_LOADED = True
+    if channel_id is None:
+        _CACHE_CHANNEL_ID = None
+        await bot_settings_db.delete_one({"_id": "cache_channel"})
+    else:
+        _CACHE_CHANNEL_ID = int(channel_id)
+        await bot_settings_db.update_one(
+            {"_id": "cache_channel"},
+            {"$set": {"channel_id": _CACHE_CHANNEL_ID}},
+            upsert=True,
+        )
+
+
+async def get_cached_count() -> int:
+    try:
+        return await audio_cache_db.count_documents({})
+    except Exception:
+        return 0
+
+
+async def _cache_download(videoid: str, video: bool = False):
+    if not videoid or str(videoid) in ("telegram", "soundcloud"):
+        return None
+    try:
+        doc = await audio_cache_db.find_one(
+            {"vidid": str(videoid), "is_video": bool(video)}
+        )
+        if not doc or not doc.get("file_id"):
+            return None
+        os.makedirs("downloads", exist_ok=True)
+        ext = "mp4" if video else "webm"
+        out_path = os.path.join("downloads", f"tgcache_{videoid}.{ext}")
+        if os.path.isfile(out_path) and os.path.getsize(out_path) > 10_000:
+            return out_path
+        downloaded = await app.download_media(doc["file_id"], file_name=out_path)
+        if downloaded and os.path.isfile(downloaded) and os.path.getsize(downloaded) > 10_000:
+            return downloaded
+    except Exception as e:
+        LOGGER(__name__).warning(f"Telegram cache download failed for {videoid}: {e}")
+    return None
+
+
+async def _cache_upload_bg(
+    videoid: str, file_path: str, title: str = "", dur: str = "", video: bool = False
+):
+    if not videoid or not file_path or not isinstance(file_path, str):
+        return
+    if not os.path.isfile(file_path):
+        return
+    key = (str(videoid), bool(video))
+    if key in _UPLOADING_VIDS:
+        return
+    channel_id = await get_cache_channel()
+    if not channel_id:
+        return
+    _UPLOADING_VIDS.add(key)
+    try:
+        exists = await audio_cache_db.find_one(
+            {"vidid": str(videoid), "is_video": bool(video)}
+        )
+        if exists:
+            return
+        cap = f"{videoid} | {str(title)[:80]}"
+        if video:
+            msg = await app.send_video(
+                chat_id=channel_id,
+                video=file_path,
+                caption=cap,
+            )
+            media = msg.video or msg.document
+        else:
+            msg = await app.send_audio(
+                chat_id=channel_id,
+                audio=file_path,
+                title=str(title)[:60] or str(videoid),
+                caption=cap,
+            )
+            media = msg.audio or msg.document
+        if media and media.file_id:
+            await audio_cache_db.update_one(
+                {"vidid": str(videoid), "is_video": bool(video)},
+                {
+                    "$set": {
+                        "file_id": media.file_id,
+                        "msg_id": msg.id,
+                        "title": str(title)[:120],
+                        "dur": str(dur),
+                    }
+                },
+                upsert=True,
+            )
+    except Exception as e:
+        LOGGER(__name__).warning(f"Telegram cache upload failed for {videoid}: {e}")
+    finally:
+        _UPLOADING_VIDS.discard(key)
 
 
 _STOP_WORDS = {
@@ -80,19 +209,20 @@ _STOP_WORDS = {
     "bhojpuri", "bollywood", "track", "ringtone", "whatsapp", "version",
     "tseries", "series", "sony", "zee", "saregama", "tips", "yrf", "by",
     "from", "wave", "worldwide", "records", "superhit", "hit", "hits",
+    "2024", "2025", "2026", "trending", "viral", "movie", "film", "ost",
 }
 
 _BAD_KEYWORDS = (
-    "jukebox", "nonstop", "non stop", "1 hour", "2 hour", "compilation",
-    "podcast", "interview", "trailer", "teaser", "reaction", "behind the scenes",
-    "making of", "shorts", "ringtone", "whatsapp status", "mashup",
-    "karaoke", "instrumental", "8d audio", "chipmunk", "unplugged cover",
+    "jukebox", "nonstop", "non stop", "1 hour", "2 hour", "3 hour",
+    "compilation", "podcast", "interview", "trailer", "teaser", "reaction",
+    "behind the scenes", "making of", "shorts", "ringtone", "whatsapp status",
+    "mashup", "karaoke", "instrumental", "8d audio", "chipmunk", "unplugged cover",
     "live performance", "concert", "scene", "dialogue", "full movie",
     "slowed", "reverb", "dj remix", "dj song", "top 10", "top 20",
     "top 50", "all songs", "back to back", "status video", "reel",
     "piano cover", "guitar cover", "flute cover", "female cover",
     "male cover", "acoustic cover", "lofi flip", "bgm", "review",
-    "roast", "vlog", "episode", "news", "prank", "comedy",
+    "roast", "vlog", "episode", "news", "prank", "comedy", "tutorial",
 )
 
 _OFFICIAL_CHANNELS = (
@@ -106,277 +236,192 @@ _OFFICIAL_CHANNELS = (
     "venus", "geet mp3", "jass records", "humble music", "rehaan records",
     "arijit singh", "anuv jain", "karan aujla", "ap dhillon", "diljit dosanjh",
     "shubh", "sidhu moose", "king", "jubin nautiyal", "vishal mishra",
-    "darshan raval", "atif aslam", "shreya ghoshal", "b praak",
+    "darshan raval", "atif aslam", "shreya ghoshal", "b praak", "shemaroo",
+    "ultra bollywood", "vevo", "bhakti sagar", "shemaroo bhakti",
 )
 
-_BHOJPURI_MARKERS = (
-    "bhojpuri", "baujpuri", "pawan singh", "khesari", "nirahua", "dinesh lal",
-    "ritesh pandey", "pramod premi", "arvind akela", "kallu", "samar singh",
-    "neelkamal", "shilpi raj", "akshara singh", "amrapali", "antara singh",
-    "gunjan singh", "ankush raja", "manoj tiwari", "ravi kishan", "tuntun yadav",
-    "shivani singh", "golu gold", "awdhesh premi", "kajal raghwani", "monalisa",
-    "priyanka singh", "indu sonali", "kalpana patowary", "rakesh mishra",
-    "wave music", "hamar bhojpuri", "hum bhojpuri", "worldwide records bhojpuri",
-    "team films bhojpuri", "aadishakti films", "maa amma films", "gmj",
-    "global music junction", "khesari music world", "pawan singh official",
-    "drj records bhojpuri", "sur sangam", "venus bhojpuri", "annapurna films",
-    "lollipop lagelu", "pudina", "raja ji", "kamariya", "lahanga", "lehenga",
-    "choliya", "bhatar", "piyawa", "saiyan", "saiya", "balamua", "devru",
-    "devra", "nathuniya", "chhalakata", "raate diya", "saj ke sawar ke",
-    "laal ghaghra", "aara ke", "babuan", "jila top", "marad", "palang",
-    "bhojpuriya", "othalali", "sadiya", "sorry sorry", "thik hai",
-    "भोजपुरी", "खेसारी", "पवन सिंह", "शिल्पी राज", "निरहुआ", "नीलकमल",
-    "राजा जी", "सईया", "बलम", "लहंगा", "कमरिया", "चोलिया", "पियवा", "भतार",
-)
-
-_PUNJABI_MARKERS = (
-    "punjabi", "panjabi", "karan aujla", "sidhu moose", "moosewala", "moose wala",
-    "diljit dosanjh", "ap dhillon", "shubh", "gurinder gill", "guru randhawa",
-    "harrdy sandhu", "hardy sandhu", "jass manak", "ammy virk", "parmish verma",
-    "mankirt aulakh", "b praak", "bohemia", "prem dhillon", "arjan dhillon",
-    "jordan sandhu", "nimrat khaira", "sunanda sharma", "babbu maan",
-    "garry sandhu", "gippy grewal", "jazzy b", "tarsem jassar", "satinder sartaaj",
-    "cheema y", "navaan sandhu", "harkirat sangha", "talwiinder", "harnoor",
-    "sharry mann", "kulwinder billa", "ranjit bawa", "amrit maan", "gurnam bhullar",
-    "speed records", "white hill music", "apna punjab", "jass records", "geet mp3",
-    "humble music", "rehaan records", "brown munde", "tauba tauba", "softly",
-    "excuses", "still rollin", "winning speech", "52 bars", "295", "jatt",
-    "jatti", "gabru", "mutiyaar", "pendu", "patiala", "laung laachi", "daku",
-    "8 parche", "3 peg", "qismat", "high rated gabru",
-)
-
-POPULAR_HINDI_SONGS = [
-    "Apna Bana Le Arijit Singh",
-    "Kesariya Brahmastra Arijit Singh",
-    "Satranga Animal Arijit Singh",
-    "Pehle Bhi Main Animal Vishal Mishra",
-    "Heeriye Jasleen Royal Arijit Singh",
-    "Chaleya Jawan Arijit Singh",
-    "O Maahi Dunki Arijit Singh",
-    "Sajni Laapataa Ladies Arijit Singh",
-    "Tum Hi Ho Aashiqui 2 Arijit Singh",
-    "Raataan Lambiyan Shershaah Jubin Nautiyal",
-    "Ve Kamleya Rocky Aur Rani Arijit Singh",
-    "Phir Aur Kya Chahiye Arijit Singh",
-    "Tere Vaaste Zara Hatke Zara Bachke",
-    "Aaj Ki Raat Stree 2",
-    "Aayi Nai Stree 2",
-    "Khoobsurat Stree 2 Vishal Mishra",
-    "Akhiyaan Gulaab Mitraz",
-    "Jo Tum Mere Ho Anuv Jain",
-    "Husn Anuv Jain",
-    "Ishq Faheem Abdullah",
-    "Tu Hai Kahan AUR",
-    "Raanjhan Do Patti Sachet Parampara",
-    "Sahiba Jasleen Royal Stebin Ben",
-    "Paro Aditya Rikhari",
-    "Finding Her Kushagra",
-    "Tujhe Kitna Chahne Lage Kabir Singh",
-    "Bekhayali Kabir Singh Sachet Tandon",
-    "Kaise Hua Kabir Singh Vishal Mishra",
-    "Tera Ban Jaunga Kabir Singh",
-    "Agar Tum Saath Ho Tamasha Arijit Singh",
-    "Channa Mereya Ae Dil Hai Mushkil",
-    "Ae Dil Hai Mushkil Title Track Arijit Singh",
-    "Bulleya Ae Dil Hai Mushkil",
-    "Shayad Love Aaj Kal Arijit Singh",
-    "Khairiyat Chhichhore Arijit Singh",
-    "Kalank Title Track Arijit Singh",
-    "Hawayein Jab Harry Met Sejal Arijit Singh",
-    "Zaalima Raees Arijit Singh",
-    "Gerua Dilwale Arijit Singh",
-    "Dil Diyan Gallan Atif Aslam",
-    "Tera Hone Laga Hoon Atif Aslam",
-    "Jeene Laga Hoon Atif Aslam",
-    "Pehli Nazar Mein Atif Aslam",
-    "Tere Sang Yaara Atif Aslam",
-    "Raanjhanaa Title Track AR Rahman",
-    "Tum Se Hi Jab We Met Mohit Chauhan",
-    "Pee Loon Mohit Chauhan",
-    "Kun Faya Kun Rockstar",
-    "Sooraj Dooba Hain Arijit Singh",
-    "Subhanallah Yeh Jawaani Hai Deewani",
-    "Kabira Yeh Jawaani Hai Deewani",
-    "Ilahi Yeh Jawaani Hai Deewani",
-    "Badtameez Dil Yeh Jawaani Hai Deewani",
-    "Galliyan Ek Villain Ankit Tiwari",
-    "Sunn Raha Hai Na Tu Aashiqui 2",
-    "Samjhawan Arijit Singh Shreya Ghoshal",
-    "Mast Magan 2 States Arijit Singh",
-    "Phir Bhi Tumko Chaahunga Arijit Singh",
-    "Sanam Re Title Track Arijit Singh",
-    "Hamari Adhuri Kahani Arijit Singh",
-    "Pal Pal Dil Ke Paas Arijit Singh",
-    "Maan Meri Jaan King",
-    "Tu Aake Dekhle King",
-    "Tera Yaar Hoon Main Arijit Singh",
-    "Zara Sa Jannat KK",
-    "Tu Hi Meri Shab Hai KK",
-    "Khuda Jaane KK Shilpa Rao",
-    "Labon Ko Bhool Bhulaiyaa KK",
-    "Tujh Mein Rab Dikhta Hai",
-    "Kal Ho Naa Ho Sonu Nigam",
-    "Abhi Mujh Mein Kahin Sonu Nigam",
-    "Tera Fitoor Arijit Singh",
-    "Ranjha Shershaah B Praak",
-    "Mann Bharryaa 2.0 B Praak",
-    "Lut Gaye Jubin Nautiyal",
-    "Tum Hi Aana Jubin Nautiyal",
-    "Humnava Mere Jubin Nautiyal",
-    "Tera Zikr Darshan Raval",
-    "Chogada Darshan Raval",
-    "Kala Chashma Baar Baar Dekho",
-    "Nashe Si Chadh Gayi Arijit Singh",
-]
-
-POPULAR_PUNJABI_SONGS = [
-    "Tauba Tauba Karan Aujla",
-    "Softly Karan Aujla",
-    "Winning Speech Karan Aujla",
-    "Wavy Karan Aujla",
-    "Admirin You Karan Aujla",
-    "52 Bars Karan Aujla",
-    "On Top Karan Aujla",
-    "Chitta Kurta Karan Aujla",
-    "Excuses AP Dhillon",
-    "Brown Munde AP Dhillon",
-    "With You AP Dhillon",
-    "Insane AP Dhillon",
-    "Dil Nu AP Dhillon",
-    "Summer High AP Dhillon",
-    "295 Sidhu Moose Wala",
-    "So High Sidhu Moose Wala",
-    "Same Beef Sidhu Moose Wala",
-    "The Last Ride Sidhu Moose Wala",
-    "Levels Sidhu Moose Wala",
-    "Legend Sidhu Moose Wala",
-    "Lover Diljit Dosanjh",
-    "Born To Shine Diljit Dosanjh",
-    "GOAT Diljit Dosanjh",
-    "Lemonade Diljit Dosanjh",
-    "Naina Diljit Dosanjh",
-    "Hass Hass Diljit Dosanjh",
-    "Kinni Kinni Diljit Dosanjh",
-    "Still Rollin Shubh",
-    "Cheques Shubh",
-    "No Love Shubh",
-    "Elevated Shubh",
-    "One Love Shubh",
-    "King Shit Shubh",
-    "Baller Shubh",
-    "Supreme Shubh",
-    "Lehanga Jass Manak",
-    "Prada Jass Manak",
-    "Bijlee Bijlee Harrdy Sandhu",
-    "Kya Baat Ay Harrdy Sandhu",
-    "Backbone Harrdy Sandhu",
-    "High Rated Gabru Guru Randhawa",
-    "Lahore Guru Randhawa",
-    "Patola Guru Randhawa",
-    "Qismat Ammy Virk",
-    "Daku Inderpal Moga",
-    "8 Parche Baani Sandhu",
-    "3 Peg Sharry Mann",
-    "Laung Laachi Mannat Noor",
-    "Khyaal Talwiinder",
-    "Wishes Hasan Raheem Talwiinder",
-]
-
-POPULAR_BHOJPURI_SONGS = [
-    "Lollipop Lagelu Pawan Singh",
-    "Chhalakata Hamro Jawaniya Pawan Singh",
-    "Raja Ji Ke Dilwa Pawan Singh",
-    "Laal Ghaghra Pawan Singh",
-    "Pudina Ae Haseena Pawan Singh",
-    "Hari Hari Odhani Pawan Singh",
-    "Aara Ke Othalali Pawan Singh",
-    "Sadiya Pawan Singh",
-    "Raate Diya Butake Pawan Singh",
-    "Mohabbat Ab Bechata Pawan Singh",
-    "Jila Top Lagelu Pawan Singh",
-    "Babuan Pawan Singh",
-    "Chumma Pawan Singh",
-    "Dhani Ho Sab Dhan Pawan Singh",
-    "Jawani Kya Achar Dalogi Pawan Singh",
-    "Nathuniya Khesari Lal Yadav",
-    "Saj Ke Sawar Ke Khesari Lal Yadav",
-    "Thik Hai Khesari Lal Yadav",
-    "Tabla Khesari Lal Yadav",
-    "Do Ghoont Khesari Lal Yadav",
-    "Lalki Odhaniya Khesari Lal Yadav",
-    "Aam Ke Swad Khesari Lal Yadav",
-    "Coolar Kurti Me Laga La Khesari Lal Yadav",
-    "Balam Ji Love You Khesari Lal Yadav",
-    "Piya Ji Ke Muski Khesari Lal Yadav",
-    "Sarso Ke Sagiya Khesari Lal Yadav",
-    "Palang Sagwan Ke Khesari Lal Yadav",
-    "Katore Katore Khesari Lal Yadav",
-    "Laga Ke Fair Lovely Khesari Lal Yadav",
-    "Marad Abhi Bacha Ba Khesari Lal Yadav",
-    "Heroine Neelkamal Singh",
-    "Kamariya Dole Neelkamal Singh",
-    "Garmi Neelkamal Singh",
-    "Marab Goli Neelkamal Singh",
-    "Piyawa Se Pahile Ritesh Pandey",
-    "Hello Koun Ritesh Pandey",
-    "Gori Tori Chunari Ba Lal Lal Re Ritesh Pandey",
-    "Lehanga Lucknowa Antara Singh Priyanka",
-    "Khesariya Ke Gana Khesari Lal Yadav",
-    "Raja Ji Pawan Singh",
-    "Hamar Wala Dance Pawan Singh",
-    "Kamariya Patre Patre Pawan Singh",
-    "Bhatar Aiehe Holi Ke Baad Khesari Lal Yadav",
-    "Dhadakata Chhatiya Pawan Singh",
-    "Bhojpuriya Raja Pawan Singh",
-    "Aaj Bhar Dheel Da Pawan Singh",
-    "Lalki Tikuliya Khesari Lal Yadav",
-    "Sariya Karja Khesari Lal Yadav",
-    "Sorry Sorry Pawan Singh",
-    "Hamar Jaan Pawan Singh",
-]
-
-_VIBE_POOLS = {
-    "hindi": POPULAR_HINDI_SONGS,
-    "punjabi": POPULAR_PUNJABI_SONGS,
-    "bhojpuri": POPULAR_BHOJPURI_SONGS,
+_MOOD_MARKERS = {
+    "bhojpuri": (
+        "bhojpuri", "baujpuri", "pawan singh", "khesari", "nirahua", "dinesh lal",
+        "ritesh pandey", "pramod premi", "arvind akela", "kallu", "samar singh",
+        "neelkamal", "shilpi raj", "akshara singh", "amrapali", "antara singh",
+        "gunjan singh", "ankush raja", "manoj tiwari", "ravi kishan", "tuntun yadav",
+        "shivani singh", "golu gold", "awdhesh premi", "kajal raghwani",
+        "wave music", "hamar bhojpuri", "hum bhojpuri", "worldwide records bhojpuri",
+        "team films bhojpuri", "aadishakti", "global music junction",
+        "khesari music", "lollipop lagelu", "pudina", "raja ji", "kamariya",
+        "lahanga", "lehenga", "choliya", "bhatar", "piyawa", "saiyan", "saiya",
+        "balamua", "devru", "nathuniya", "chhalakata", "raate diya", "saj ke sawar ke",
+        "laal ghaghra", "aara ke", "babuan", "jila top", "marad", "palang",
+        "bhojpuriya", "othalali", "sadiya", "sorry sorry", "भोजपुरी", "खेसारी",
+        "पवन सिंह", "शिल्पी राज", "निरहुआ", "नीलकमल",
+    ),
+    "punjabi": (
+        "punjabi", "panjabi", "karan aujla", "sidhu moose", "moosewala", "moose wala",
+        "diljit dosanjh", "ap dhillon", "shubh", "gurinder gill", "guru randhawa",
+        "harrdy sandhu", "jass manak", "ammy virk", "parmish verma", "mankirt aulakh",
+        "arjan dhillon", "prem dhillon", "cheema y", "navaan sandhu", "talwiinder",
+        "babbu maan", "garry sandhu", "gippy grewal", "jazzy b", "tarsem jassar",
+        "satinder sartaaj", "sharry mann", "gurnam bhullar", "nimrat khaira",
+        "sunanda sharma", "speed records", "white hill music", "geet mp3",
+        "jass records", "humble music", "brown munde", "tauba tauba", "softly",
+        "excuses", "still rollin", "winning speech", "52 bars", "295", "jatt",
+        "jatti", "gabru", "mutiyaar", "pendu", "patiala", "laung laachi", "daku",
+    ),
+    "bhakti": (
+        "bhajan", "aarti", "chalisa", "mantra", "stotra", "tandav", "bhakti",
+        "devotional", "hanuman", "mahadev", "shiv", "shiva", "bholenath", "krishna",
+        "radha", "shyam", "khatu", "ram siya", "jai shri ram", "mata rani",
+        "durga", "ganesh", "ganpati", "saraswati", "lakshmi", "sai baba",
+        "har har shambhu", "namo namo", "deva shree ganesha", "भजन", "आरती",
+        "चालीसा", "महादेव", "हनुमान", "कृष्णा", "भक्ति",
+    ),
+    "sad": (
+        "sad", "breakup", "bewafa", "judai", "dard", "heartbreak", "rona", "aansu",
+        "tanhai", "alvida", "channa mereya", "hamari adhuri", "bekhayali",
+        "tum hi aana", "phir bhi tumko", "agar tum saath ho", "tujhe bhula diya",
+        "humnava", "mann bharryaa", "pachtaoge", "filhall", "kabira", "khairiyat",
+        "kal ho naa ho", "abhi mujh mein", "ae dil hai mushkil", "bedardeya",
+        "o bedardeya", "tu jaane na", "main dhoondne ko", "raanjhan", "bewafai",
+        "dhoka", "broken", "lonely", "dil tod",
+    ),
+    "party": (
+        "party", "dance", "club", "item", "kala chashma", "badtameez dil",
+        "aaj ki raat", "aayi nai", "kar gayi chull", "nashe si chadh",
+        "london thumakda", "ghungroo", "dilbar", "o saki saki", "kamariya",
+        "morni banke", "chogada", "sauda khara", "gallan goodiyaan", "balam pichkari",
+        "hookah bar", "lungi dance", "saturday saturday", "abhi toh party",
+        "dj waley babu", "garmi", "muqabla", "nachde ne saare",
+    ),
+    "lofi": (
+        "lofi", "lo-fi", "chill", "indie", "acoustic", "anuv jain", "mitraz",
+        "aditya rikhari", "faheem abdullah", "prateek kuhad", "zaeden",
+        "when chai met toast", "local train", "husn", "jo tum mere ho", "baarishein",
+        "alag aasmaan", "kasoor", "paro", "ishq", "tu hai kahan", "finding her",
+        "co2", "gul", "akhiyaan gulaab", "raanjhanaa", "kun faya kun",
+    ),
+    "rap": (
+        "rap", "hip hop", "hip-hop", "divine", "raftaar", "kr$na", "krsna",
+        "emiway", "mc stan", "seedhe maut", "karma", "badshah", "honey singh",
+        "yo yo", "bohemia", "king", "ikku", "ikka", "dino james", "bella",
+        "paradox", "hanumankind", "big dawgs", "millionaire", "blue eyes",
+        "brown rang", "desi kalakaar", "dope shope",
+    ),
+    "old90s": (
+        "90s", "80s", "70s", "old hindi", "evergreen", "retro", "classic",
+        "kumar sanu", "udit narayan", "alka yagnik", "kishore kumar",
+        "lata mangeshkar", "mohammed rafi", "asha bhosle", "abhijeet",
+        "kavita krishnamurthy", "jagjit singh", "pankaj udhas", "mukesh",
+        "sonu nigam 90s", "tip tip barsa", "chura ke dil", "pehla nasha",
+        "tujhe dekha to", "ek ladki ko dekha", "baazigar", "aashiqui",
+        "dilwale dulhania", "kuch kuch hota hai", "lag ja gale", "pal pal dil",
+    ),
+    "english": (
+        "the weeknd", "ed sheeran", "justin bieber", "taylor swift", "billie eilish",
+        "alan walker", "dua lipa", "ariana grande", "eminem", "drake", "post malone",
+        "bruno mars", "coldplay", "imagine dragons", "maroon 5", "shawn mendes",
+        "charlie puth", "selena gomez", "chainsmokers", "dj snake", "marshmello",
+        "blinding lights", "starboy", "shape of you", "perfect", "faded", "believer",
+        "night changes", "one direction", "die with a smile", "apt", "espresso",
+    ),
+    "romantic": (
+        "romantic", "love", "ishq", "pyaar", "pyar", "mohabbat", "dil", "sanam",
+        "kesariya", "apna bana le", "satranga", "pehle bhi main", "heeriye",
+        "chaleya", "o maahi", "sajni", "tum hi ho", "raataan lambiyan",
+        "ve kamleya", "phir aur kya chahiye", "tere vaaste", "kaise hua",
+        "tera ban jaunga", "tujhe kitna chahne", "shayad", "hawayein",
+        "zaalima", "gerua", "dil diyan gallan", "jeene laga hoon", "tera hone laga",
+        "pehli nazar", "tum se hi", "pee loon", "samjhawan", "mast magan",
+        "sanam re", "sahiba", "zara sa", "khuda jaane", "tujh mein rab",
+    ),
 }
 
-_VIBE_FALLBACK_QUERIES = {
-    "hindi": [
-        "T-Series most popular hindi songs official",
-        "Sony Music India romantic bollywood songs",
-        "Zee Music Company hit hindi songs official",
-        "YRF most popular bollywood songs",
-        "Arijit Singh best romantic songs official",
+_MOOD_SEARCH_QUERIES = {
+    "bhojpuri": [
+        "Pawan Singh superhit bhojpuri official song",
+        "Khesari Lal Yadav superhit bhojpuri official song",
+        "Neelkamal Singh Shilpi Raj superhit bhojpuri song",
+        "Ritesh Pandey superhit bhojpuri official song",
+        "Wave Music T-Series Hamar Bhojpuri hit songs",
     ],
     "punjabi": [
-        "Speed Records most popular punjabi songs official",
-        "Karan Aujla top hit punjabi songs official",
-        "Diljit Dosanjh most popular punjabi songs official",
-        "AP Dhillon Shubh hit punjabi songs official",
+        "Karan Aujla top hit punjabi official song",
+        "Diljit Dosanjh popular punjabi official song",
+        "AP Dhillon Shubh hit punjabi official song",
+        "Sidhu Moose Wala hit punjabi official song",
+        "Speed Records trending punjabi official songs",
     ],
-    "bhojpuri": [
-        "Pawan Singh superhit bhojpuri songs official",
-        "Khesari Lal Yadav superhit bhojpuri songs official",
-        "Neelkamal Singh superhit bhojpuri songs official",
-        "Wave Music superhit bhojpuri songs",
-        "Saregama Hum Bhojpuri hit songs",
+    "bhakti": [
+        "most popular hindi bhajan devotional official song",
+        "T-Series Bhakti Sagar hit shiv hanuman krishna bhajan",
+        "popular mahadev krishna bhakti song official",
+    ],
+    "sad": [
+        "Arijit Singh sad bollywood hit songs official",
+        "most popular hindi heartbreak sad songs official",
+        "Vishal Mishra Jubin Nautiyal B Praak sad songs official",
+        "T-Series Sony Music sad romantic hindi songs",
+    ],
+    "party": [
+        "most popular bollywood party dance hit songs official",
+        "T-Series bollywood dance club hit songs official",
+        "trending bollywood party songs official",
+    ],
+    "lofi": [
+        "Anuv Jain Mitraz Aditya Rikhari indie hindi songs official",
+        "popular indian indie chill romantic songs official",
+        "Faheem Abdullah Prateek Kuhad AUR hindi songs official",
+    ],
+    "rap": [
+        "Yo Yo Honey Singh Badshah hit songs official",
+        "Divine Raftaar KR$NA Emiway indian hip hop official",
+        "King Seedhe Maut desi rap hit songs official",
+    ],
+    "old90s": [
+        "90s bollywood superhit romantic songs Kumar Sanu Udit Narayan official",
+        "evergreen 90s hindi love songs Alka Yagnik Tips Official",
+        "classic Kishore Kumar Lata Mangeshkar evergreen hindi songs official",
+    ],
+    "english": [
+        "most popular english pop hit songs official music video",
+        "The Weeknd Ed Sheeran Justin Bieber Alan Walker hit songs",
+        "top trending english songs official video",
+    ],
+    "romantic": [
+        "Arijit Singh most popular romantic bollywood songs official",
+        "T-Series most popular hindi romantic love songs official",
+        "Atif Aslam KK Pritam romantic bollywood hit songs official",
+        "Vishal Mishra Jubin Nautiyal romantic hindi songs official",
+        "Sony Music Zee Music popular bollywood romantic songs",
     ],
 }
 
 
-def _match_vibe_text(text: str):
+def _match_mood_text(text: str):
     raw = str(text or "")
     low = raw.lower()
-    if any(m in low for m in _BHOJPURI_MARKERS):
-        return "bhojpuri"
-    if re.search(r"[\u0A00-\u0A7F]", raw) or any(m in low for m in _PUNJABI_MARKERS):
+    # Priority order: distinct languages/genres first, then Bollywood moods
+    if re.search(r"[\u0A00-\u0A7F]", raw):
         return "punjabi"
+    for mood in (
+        "bhojpuri",
+        "punjabi",
+        "bhakti",
+        "rap",
+        "old90s",
+        "lofi",
+        "sad",
+        "party",
+        "english",
+        "romantic",
+    ):
+        if any(m in low for m in _MOOD_MARKERS[mood]):
+            return mood
     return None
 
 
-async def _detect_vibe_smart(title: str, vidid: str = "") -> str:
-    direct = _match_vibe_text(title)
+async def _detect_mood_smart(title: str, vidid: str = "") -> str:
+    direct = _match_mood_text(title)
     if direct:
         return direct
 
@@ -391,13 +436,13 @@ async def _detect_vibe_smart(title: str, vidid: str = "") -> str:
                 desc = " ".join(
                     s.get("text", "") for s in (item.get("descriptionSnippet") or [])
                 )
-                detected = _match_vibe_text(f"{full_title} {channel} {desc}")
+                detected = _match_mood_text(f"{full_title} {channel} {desc}")
                 if detected:
                     return detected
         except Exception as e:
-            LOGGER(__name__).warning(f"Smart vibe lookup error: {e}")
+            LOGGER(__name__).warning(f"Smart mood lookup error: {e}")
 
-    return "hindi"
+    return "romantic"
 
 
 def _clean_text(text: str) -> str:
@@ -432,10 +477,10 @@ def _is_same_song(title_a: str, title_b: str) -> bool:
             return True
         if len(seg_b) >= 4 and (seg_b in full_a or seg_b in seg_a):
             return True
-        if SequenceMatcher(None, seg_a, seg_b).ratio() >= 0.65:
+        if SequenceMatcher(None, seg_a, seg_b).ratio() >= 0.64:
             return True
 
-    if SequenceMatcher(None, full_a, full_b).ratio() >= 0.62:
+    if SequenceMatcher(None, full_a, full_b).ratio() >= 0.60:
         return True
 
     set_a = set(full_a.split())
@@ -458,13 +503,13 @@ async def _load_history_db(chat_id: int):
             for v in doc.get("vidids", []):
                 if v and v not in vid_hist:
                     vid_hist.append(v)
-            autoplay_history[chat_id] = vid_hist[-150:]
+            autoplay_history[chat_id] = vid_hist[-200:]
 
             title_hist = autoplay_title_history.setdefault(chat_id, [])
             for t in doc.get("titles", []):
                 if t and t not in title_hist:
                     title_hist.append(t)
-            autoplay_title_history[chat_id] = title_hist[-150:]
+            autoplay_title_history[chat_id] = title_hist[-200:]
     except Exception as e:
         LOGGER(__name__).warning(f"Autoplay history load error: {e}")
 
@@ -475,8 +520,8 @@ async def _save_history_db(chat_id: int):
             {"chat_id": chat_id},
             {
                 "$set": {
-                    "vidids": autoplay_history.get(chat_id, [])[-150:],
-                    "titles": autoplay_title_history.get(chat_id, [])[-150:],
+                    "vidids": autoplay_history.get(chat_id, [])[-200:],
+                    "titles": autoplay_title_history.get(chat_id, [])[-200:],
                 }
             },
             upsert=True,
@@ -491,15 +536,15 @@ def _record_history(chat_id: int, vidid: str, title: str):
     if vidid and vidid not in vid_hist:
         vid_hist.append(vidid)
         changed = True
-    if len(vid_hist) > 150:
-        autoplay_history[chat_id] = vid_hist[-150:]
+    if len(vid_hist) > 200:
+        autoplay_history[chat_id] = vid_hist[-200:]
 
     title_hist = autoplay_title_history.setdefault(chat_id, [])
     if title and title not in title_hist:
         title_hist.append(title)
         changed = True
-    if len(title_hist) > 150:
-        autoplay_title_history[chat_id] = title_hist[-150:]
+    if len(title_hist) > 200:
+        autoplay_title_history[chat_id] = title_hist[-200:]
 
     if changed:
         try:
@@ -541,44 +586,220 @@ async def _safe_gen_thumb(videoid: str) -> str:
     return f"https://i.ytimg.com/vi/{videoid}/hqdefault.jpg"
 
 
-def _pick_best_candidate(results, vid_hist, title_hist, queued_vids):
-    official_hits = []
-    clean_hits = []
+def _extract_yt_text(obj) -> str:
+    if not isinstance(obj, dict):
+        return ""
+    if obj.get("simpleText"):
+        return str(obj["simpleText"])
+    return "".join(str(r.get("text", "")) for r in (obj.get("runs") or []))
 
-    for item in results:
-        vid = item.get("id")
-        dur = item.get("duration")
-        title = item.get("title")
-        if not vid or not dur or not title:
-            continue
-        if vid in vid_hist or vid in queued_vids:
-            continue
 
+def _extract_mix_tracks(data: dict):
+    found = []
+    seen = set()
+
+    def _add(vid, title, dur, channel):
+        if vid and len(str(vid)) == 11 and title and vid not in seen:
+            seen.add(vid)
+            found.append((str(vid), str(title).strip(), str(dur).strip(), str(channel).strip()))
+
+    def _walk(obj):
+        if isinstance(obj, dict):
+            if "playlistPanelVideoRenderer" in obj:
+                r = obj["playlistPanelVideoRenderer"]
+                _add(
+                    r.get("videoId"),
+                    _extract_yt_text(r.get("title")),
+                    _extract_yt_text(r.get("lengthText")),
+                    _extract_yt_text(r.get("shortBylineText") or r.get("longBylineText")),
+                )
+            elif "compactVideoRenderer" in obj:
+                r = obj["compactVideoRenderer"]
+                _add(
+                    r.get("videoId"),
+                    _extract_yt_text(r.get("title")),
+                    _extract_yt_text(r.get("lengthText")),
+                    _extract_yt_text(r.get("shortBylineText") or r.get("longBylineText")),
+                )
+            elif "lockupViewModel" in obj:
+                lv = obj["lockupViewModel"]
+                if lv.get("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO":
+                    vid = lv.get("contentId")
+                    meta = lv.get("metadata", {}).get("lockupMetadataViewModel", {})
+                    title = meta.get("title", {}).get("content", "")
+                    dur = ""
+                    overlays = (
+                        lv.get("contentImage", {})
+                        .get("thumbnailViewModel", {})
+                        .get("overlays", [])
+                    )
+                    for ov in overlays:
+                        badges = ov.get("thumbnailOverlayBadgeViewModel", {}).get(
+                            "thumbnailBadges", []
+                        )
+                        for b in badges:
+                            txt = b.get("thumbnailBadgeViewModel", {}).get("text", "")
+                            if re.match(r"^\d{1,2}:\d{2}(:\d{2})?$", txt.strip()):
+                                dur = txt.strip()
+                                break
+                    _add(vid, title, dur, "")
+            for v in obj.values():
+                _walk(v)
+        elif isinstance(obj, list):
+            for item in obj:
+                _walk(item)
+
+    _walk(data)
+    return found
+
+
+async def _fetch_youtube_radio_mix(vidid: str):
+    """FREE YouTube Mix Radio (RD + videoId) — returns 20-25 exact same-mood hit songs in 1 call."""
+    if not vidid or len(str(vidid)) != 11:
+        return []
+    url = "https://www.youtube.com/youtubei/v1/next"
+    payload = {
+        "videoId": str(vidid),
+        "playlistId": f"RD{vidid}",
+        "context": {
+            "client": {
+                "clientName": "WEB",
+                "clientVersion": "2.20260101.00.00",
+                "hl": "en",
+                "gl": "IN",
+            }
+        },
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/128.0.0.0 Safari/537.36"
+        ),
+    }
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                url,
+                json=payload,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as resp:
+                if resp.status != 200:
+                    return []
+                data = await resp.json()
+                return _extract_mix_tracks(data)
+    except Exception as e:
+        LOGGER(__name__).warning(f"YouTube Radio Mix fetch error: {e}")
+        return []
+
+
+def _filter_candidates(raw_items, vid_hist, title_hist, queued_vids, mood: str):
+    official = []
+    regular = []
+    seen_vids = set()
+    seen_titles = []
+
+    for vid, title, dur, channel in raw_items:
+        if not vid or not title or vid in vid_hist or vid in queued_vids or vid in seen_vids:
+            continue
         low_title = title.lower()
         if any(bad in low_title for bad in _BAD_KEYWORDS):
             continue
         if any(_is_same_song(title, old) for old in title_hist):
             continue
+        if any(_is_same_song(title, prev) for prev in seen_titles):
+            continue
+
+        sec = 0
+        if dur:
+            try:
+                sec = int(time_to_seconds(dur))
+            except Exception:
+                continue
+            if sec < 110 or sec > 450:
+                continue
+        else:
+            dur = "3:30"
+            sec = 210
+
+        # Protect language-locked moods from drifting into random songs
+        ch_low = channel.lower()
+        combined = f"{low_title} {ch_low}"
+        if mood == "bhojpuri" and not any(m in combined for m in _MOOD_MARKERS["bhojpuri"]):
+            continue
+        if mood == "bhakti" and not any(m in combined for m in _MOOD_MARKERS["bhakti"]):
+            continue
+
+        seen_vids.add(vid)
+        seen_titles.append(title)
+        is_official = any(lbl in ch_low for lbl in _OFFICIAL_CHANNELS)
+        if is_official:
+            official.append((vid, title, dur, sec))
+        else:
+            regular.append((vid, title, dur, sec))
+
+    random.shuffle(official)
+    random.shuffle(regular)
+    return official + regular
+
+
+async def _refill_autoplay_buffer(
+    chat_id: int, last_vidid: str, mood: str, strict_history: bool = True
+):
+    vid_hist = (
+        set(autoplay_history.get(chat_id, []))
+        if strict_history
+        else set(autoplay_history.get(chat_id, [])[-20:])
+    )
+    title_hist = (
+        list(autoplay_title_history.get(chat_id, []))
+        if strict_history
+        else list(autoplay_title_history.get(chat_id, [])[-20:])
+    )
+    queued_vids = {
+        x.get("vidid") for x in (db.get(chat_id) or []) if isinstance(x, dict)
+    }
+
+    candidates = []
+
+    # 1. Primary (FREE): YouTube Radio Mix for exact mood/vibe of user's song
+    if last_vidid and len(str(last_vidid)) == 11:
+        mix_items = await _fetch_youtube_radio_mix(last_vidid)
+        candidates = _filter_candidates(mix_items, vid_hist, title_hist, queued_vids, mood)
+
+    # 2. Secondary (1 single search call -> fills 15-20 songs into buffer)
+    if len(candidates) < 4:
+        mood_queries = _MOOD_SEARCH_QUERIES.get(mood, _MOOD_SEARCH_QUERIES["romantic"])
+        used_q = autoplay_used_queries.setdefault((chat_id, mood), set())
+        avail_q = [q for q in mood_queries if q not in used_q]
+        if not avail_q:
+            used_q.clear()
+            avail_q = list(mood_queries)
+        chosen_q = random.choice(avail_q)
+        used_q.add(chosen_q)
 
         try:
-            sec = int(time_to_seconds(dur))
-        except Exception:
-            continue
-        if sec < 110 or sec > 450:
-            continue
+            search = VideosSearch(chosen_q, limit=22)
+            results = (await search.next()).get("result") or []
+            raw_search = []
+            for item in results:
+                vid = item.get("id")
+                title = item.get("title")
+                dur = item.get("duration")
+                ch = (item.get("channel") or {}).get("name") or ""
+                if vid and title and dur:
+                    raw_search.append((vid, title, dur, ch))
+            extra = _filter_candidates(raw_search, vid_hist, title_hist, queued_vids, mood)
+            existing_vids = {c[0] for c in candidates}
+            for item in extra:
+                if item[0] not in existing_vids:
+                    candidates.append(item)
+        except Exception as e:
+            LOGGER(__name__).warning(f"Autoplay mood search error ({mood}): {e}")
 
-        channel = str((item.get("channel") or {}).get("name") or "").lower()
-        is_official = any(lbl in channel for lbl in _OFFICIAL_CHANNELS)
-        if is_official:
-            official_hits.append((vid, title, dur, sec))
-        else:
-            clean_hits.append((vid, title, dur, sec))
-
-    if official_hits:
-        return official_hits[0]
-    if clean_hits:
-        return clean_hits[0]
-    return None
+    autoplay_buffer[chat_id] = candidates[:20]
 
 
 async def _get_autoplay_track(
@@ -595,91 +816,63 @@ async def _get_autoplay_track(
     )
 
     if not was_autoplay:
-        vibe = await _detect_vibe_smart(last_title, last_vidid)
-        autoplay_vibe[chat_id] = vibe
+        mood = await _detect_mood_smart(last_title, last_vidid)
+        if autoplay_vibe.get(chat_id) != mood:
+            autoplay_buffer[chat_id] = []
+        autoplay_vibe[chat_id] = mood
     else:
-        vibe = autoplay_vibe.get(chat_id) or await _detect_vibe_smart(
+        mood = autoplay_vibe.get(chat_id) or await _detect_mood_smart(
             last_title, last_vidid
         )
-        autoplay_vibe[chat_id] = vibe
+        autoplay_vibe[chat_id] = mood
 
-    pool = _VIBE_POOLS.get(vibe, POPULAR_HINDI_SONGS)
-    used_key = (chat_id, vibe)
-    used_pool = autoplay_used_pool.setdefault(used_key, set())
-    queued_vids = {
-        x.get("vidid") for x in (db.get(chat_id) or []) if isinstance(x, dict)
-    }
-
-    async def _search_cycle(strict_history: bool):
+    def _pop_valid_from_buffer(strict: bool):
+        buf = autoplay_buffer.setdefault(chat_id, [])
         vid_hist = (
             autoplay_history.get(chat_id, [])
-            if strict_history
-            else autoplay_history.get(chat_id, [])[-15:]
+            if strict
+            else autoplay_history.get(chat_id, [])[-20:]
         )
         title_hist = (
             autoplay_title_history.get(chat_id, [])
-            if strict_history
-            else autoplay_title_history.get(chat_id, [])[-15:]
+            if strict
+            else autoplay_title_history.get(chat_id, [])[-20:]
         )
-
-        available = [
-            s
-            for s in pool
-            if s not in used_pool
-            and not any(_is_same_song(s, old) for old in title_hist)
-        ]
-        if not available:
-            used_pool.clear()
-            available = [
-                s
-                for s in pool
-                if not any(_is_same_song(s, old) for old in title_hist)
-            ] or list(pool)
-
-        random.shuffle(available)
-        suffix = "bhojpuri song" if vibe == "bhojpuri" else "official song"
-        for song_query in available[:8]:
-            used_pool.add(song_query)
-            try:
-                search = VideosSearch(f"{song_query} {suffix}", limit=8)
-                results = (await search.next()).get("result") or []
-                picked = _pick_best_candidate(results, vid_hist, title_hist, queued_vids)
-                if picked:
-                    return picked
-            except Exception as e:
-                LOGGER(__name__).warning(f"Autoplay {vibe} pool search error: {e}")
-
-        fallback_queries = _VIBE_FALLBACK_QUERIES.get(
-            vibe, _VIBE_FALLBACK_QUERIES["hindi"]
-        )
-        for q in random.sample(fallback_queries, k=min(3, len(fallback_queries))):
-            try:
-                search = VideosSearch(q, limit=18)
-                results = (await search.next()).get("result") or []
-                picked = _pick_best_candidate(results, vid_hist, title_hist, queued_vids)
-                if picked:
-                    return picked
-            except Exception as e:
-                LOGGER(__name__).warning(f"Autoplay {vibe} fallback search error: {e}")
+        queued_vids = {
+            x.get("vidid") for x in (db.get(chat_id) or []) if isinstance(x, dict)
+        }
+        while buf:
+            vid, title, dur, sec = buf.pop(0)
+            if vid in vid_hist or vid in queued_vids:
+                continue
+            if any(_is_same_song(title, old) for old in title_hist):
+                continue
+            return (vid, title, dur, sec)
         return None
 
-    # Pass 1: Strict full no-repeat history (last 150 songs)
-    chosen = await _search_cycle(strict_history=True)
+    # 1. Try instant memory buffer (0 API calls)
+    picked = _pop_valid_from_buffer(strict=True)
 
-    # Pass 2: Unlimited cycle — agar poora pool khatam ho jaye toh sirf last 15 skip karke fresh chalao
-    if not chosen:
-        used_pool.clear()
-        autoplay_history[chat_id] = autoplay_history.get(chat_id, [])[-15:]
-        autoplay_title_history[chat_id] = autoplay_title_history.get(chat_id, [])[-15:]
-        chosen = await _search_cycle(strict_history=False)
+    # 2. Refill buffer with strict 200-song history
+    if not picked:
+        await _refill_autoplay_buffer(chat_id, last_vidid, mood, strict_history=True)
+        picked = _pop_valid_from_buffer(strict=True)
 
-    if chosen:
-        vid, title, dur, sec = chosen
+    # 3. Unlimited cycle fallback (keep last 20 so recent tracks never repeat)
+    if not picked:
+        autoplay_history[chat_id] = autoplay_history.get(chat_id, [])[-20:]
+        autoplay_title_history[chat_id] = autoplay_title_history.get(chat_id, [])[-20:]
+        await _refill_autoplay_buffer(chat_id, last_vidid, mood, strict_history=False)
+        picked = _pop_valid_from_buffer(strict=False)
+
+    if picked:
+        vid, title, dur, sec = picked
         _record_history(chat_id, vid, title)
+        await _save_history_db(chat_id)
         gen_vids.add(vid)
         return (vid, title, dur, sec)
 
-    LOGGER(__name__).warning(f"No autoplay candidates found for chat: {chat_id} ({vibe})")
+    LOGGER(__name__).warning(f"No autoplay candidates found for chat: {chat_id} ({mood})")
     return None
 
 
@@ -742,6 +935,14 @@ class Call(PyTgCalls):
             cache_duration=100,
         )
 
+    async def register_manual_track(self, chat_id: int, vidid: str, title: str):
+        await _load_history_db(chat_id)
+        _record_history(chat_id, vidid, title)
+        await _save_history_db(chat_id)
+        mood = await _detect_mood_smart(title, vidid)
+        autoplay_vibe[chat_id] = mood
+        autoplay_buffer[chat_id] = []
+
     async def pause_stream(self, chat_id: int):
         assistant = await group_assistant(self, chat_id)
         await assistant.pause_stream(chat_id)
@@ -752,6 +953,8 @@ class Call(PyTgCalls):
 
     async def stop_stream(self, chat_id: int):
         autoplay_busy.discard(int(chat_id))
+        autoplay_buffer.pop(chat_id, None)
+        await _save_history_db(chat_id)
         assistant = await group_assistant(self, chat_id)
         try:
             await _clear_(chat_id)
@@ -761,6 +964,8 @@ class Call(PyTgCalls):
 
     async def stop_stream_force(self, chat_id: int):
         autoplay_busy.discard(int(chat_id))
+        autoplay_buffer.pop(chat_id, None)
+        await _save_history_db(chat_id)
         try:
             if config.STRING1:
                 await self.one.leave_group_call(chat_id)
@@ -1013,18 +1218,24 @@ class Call(PyTgCalls):
                 last_vidid = next_vid
                 last_by = "ᴀᴜᴛᴏᴘʟᴀʏ"
 
-                try:
-                    file_path, direct = await YouTube.download(
-                        next_vid,
-                        mystic,
-                        videoid=True,
-                        video=video,
-                    )
-                except Exception as e:
-                    LOGGER(__name__).warning(
-                        f"Autoplay download retry ({_attempt + 1}/5) for {next_vid}: {e}"
-                    )
-                    continue
+                # 1. Check Telegram Cache Channel first (0 YouTube API calls!)
+                from_cache = False
+                file_path = await _cache_download(next_vid, video=video)
+                if file_path:
+                    from_cache = True
+                else:
+                    try:
+                        file_path, direct = await YouTube.download(
+                            next_vid,
+                            mystic,
+                            videoid=True,
+                            video=video,
+                        )
+                    except Exception as e:
+                        LOGGER(__name__).warning(
+                            f"Autoplay download retry ({_attempt + 1}/5) for {next_vid}: {e}"
+                        )
+                        continue
 
                 if not file_path:
                     continue
@@ -1056,6 +1267,12 @@ class Call(PyTgCalls):
                         f"Autoplay stream retry ({_attempt + 1}/5) for {next_vid}: {e}"
                     )
                     continue
+
+                # Save newly downloaded song to Telegram Cache Channel in background
+                if not from_cache and os.path.isfile(str(file_path)):
+                    asyncio.create_task(
+                        _cache_upload_bg(next_vid, file_path, next_title, next_dur, video)
+                    )
 
                 entry = {
                     "title": next_title,
@@ -1142,6 +1359,7 @@ class Call(PyTgCalls):
                 _record_history(
                     chat_id, popped.get("vidid", ""), popped.get("title", "")
                 )
+                await _save_history_db(chat_id)
                 try:
                     await auto_clean(popped)
                 except Exception:
@@ -1238,16 +1456,21 @@ class Call(PyTgCalls):
                 db[chat_id][0]["markup"] = "tg"
             elif "vid_" in queued:
                 mystic = await app.send_message(original_chat_id, _["call_7"])
-                try:
-                    file_path, direct = await YouTube.download(
-                        videoid,
-                        mystic,
-                        videoid=True,
-                        video=True if str(streamtype) == "video" else False,
-                    )
-                except Exception as e:
-                    LOGGER(__name__).warning(f"Queue download error: {e}")
-                    return await mystic.edit_text(_["call_6"])
+                from_cache = False
+                file_path = await _cache_download(videoid, video=video)
+                if file_path:
+                    from_cache = True
+                else:
+                    try:
+                        file_path, direct = await YouTube.download(
+                            videoid,
+                            mystic,
+                            videoid=True,
+                            video=video,
+                        )
+                    except Exception as e:
+                        LOGGER(__name__).warning(f"Queue download error: {e}")
+                        return await mystic.edit_text(_["call_6"])
                 if not file_path:
                     return await mystic.edit_text(_["call_6"])
                 db[chat_id][0]["file"] = file_path
@@ -1271,6 +1494,10 @@ class Call(PyTgCalls):
                     except Exception:
                         pass
                     return
+                if not from_cache and os.path.isfile(str(file_path)):
+                    asyncio.create_task(
+                        _cache_upload_bg(videoid, file_path, title, check[0]["dur"], video)
+                    )
                 img = await _safe_gen_thumb(videoid)
                 button = stream_markup(_, chat_id)
                 try:
@@ -1418,6 +1645,7 @@ class Call(PyTgCalls):
                     set_autoplay_cache(doc["chat_id"], True)
         except Exception as e:
             LOGGER(__name__).warning(f"Autoplay cache preload error: {e}")
+        await get_cache_channel()
         if config.STRING1:
             await self.one.start()
         if config.STRING2:
