@@ -1,16 +1,7 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
 import inspect
@@ -56,7 +47,7 @@ def start_panel(_):
         [
             _btn(
                 text=_["S_B_1"],
-                emoji_id="6172341958288086900",
+                emoji_id="5118454879039259395",
                 url=f"https://t.me/{app.username}?startgroup=true",
                 style=auto_color(),
             ),
@@ -76,7 +67,7 @@ def private_panel(_):
         [
             _btn(
                 text=_["S_B_3"],
-                emoji_id="6172341958288086900",
+                emoji_id="5118454879039259395",
                 url=f"https://t.me/{app.username}?startgroup=true",
                 style=auto_color(),
             )
@@ -84,7 +75,7 @@ def private_panel(_):
         [
             _btn(
                 text=_["S_B_5"],
-                emoji_id="6041685260687642937",
+                emoji_id="5116116063188157350",
                 user_id=config.OWNER_ID,
                 style=auto_color(),
             ),
@@ -98,13 +89,13 @@ def private_panel(_):
         [
             _btn(
                 text=_["S_B_6"],
-                emoji_id="5258079378159453410",
+                emoji_id="5116380246626534280",
                 url=config.SUPPORT_CHANNEL,
                 style=auto_color(),
             ),
             _btn(
                 text=_["S_B_7"],
-                emoji_id="5258332798409783582",
+                emoji_id="5116414868357907335",
                 url=_source_url(),
                 style=auto_color(),
             ),
@@ -112,7 +103,7 @@ def private_panel(_):
         [
             _btn(
                 text=_["S_B_4"],
-                emoji_id="5222108309795908493",
+                emoji_id="5172834782823842584",
                 callback_data="settings_back_helper",
                 style=auto_color(),
             )
