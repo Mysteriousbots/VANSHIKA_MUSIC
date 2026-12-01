@@ -1,16 +1,7 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
 from pyrogram import filters
@@ -23,6 +14,11 @@ from pyrogram.types import (
 )
 
 from VanshikaMusic import app
+from VanshikaMusic.core.call import (
+    get_cache_channel,
+    get_cached_count,
+    set_cache_channel,
+)
 from VanshikaMusic.core.mongo import mongodb
 from VanshikaMusic.misc import SUDOERS
 from VanshikaMusic.utils.inline.play import autoplay_inline_button, set_autoplay_cache
@@ -62,7 +58,7 @@ def _autoplay_text(mode: bool) -> str:
         "🔄 <b>ᴀᴜᴛᴏᴘʟᴀʏ ᴍᴏᴅᴇ</b>\n\n"
         "ᴛᴜʀɴ ᴛʜɪs ᴏɴ ᴛᴏ ᴋᴇᴇᴘ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ᴠɪʙɪɴɢ. "
         "ᴀꜰᴛᴇʀ ᴛʜᴇ ǫᴜᴇᴜᴇ ꜰɪɴɪsʜᴇs ᴏʀ ʏᴏᴜ sᴋɪᴘ, "
-        "ᴘᴏᴘᴜʟᴀʀ ʜɪɴᴅɪ ʜɪᴛs ᴡɪʟʟ ᴘʟᴀʏ ɴᴏɴ-sᴛᴏᴘ.\n\n"
+        "ᴍᴏᴏᴅ-ᴍᴀᴛᴄʜᴇᴅ sᴜᴘᴇʀʜɪᴛ ᴛʀᴀᴄᴋs ᴡɪʟʟ ᴘʟᴀʏ ɴᴏɴ-sᴛᴏᴘ ᴡɪᴛʜᴏᴜᴛ ʀᴇᴘᴇᴀᴛs.\n\n"
         f"<b>sᴛᴀᴛᴜs:</b> <code>{status}</code>"
     )
 
@@ -102,13 +98,48 @@ async def _is_admin(chat_id: int, user_id: int) -> bool:
 @app.on_message(filters.command(["autoplay"]) & filters.group & ~BANNED_USERS)
 async def autoplay_command(client, message: Message):
     if not message.from_user or not await _is_admin(message.chat.id, message.from_user.id):
-        return await message.reply_text("❌ <b>ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴀᴜᴛᴏᴘʟᴀʏ.</b>")
+        return await message.reply_text("<b>ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴀᴜᴛᴏᴘʟᴀʏ.</b>")
 
     chat_id = message.chat.id
     mode = await is_autoplay(chat_id)
     await message.reply_text(
         _autoplay_text(mode),
         reply_markup=_autoplay_markup(chat_id, mode),
+    )
+
+
+@app.on_message(filters.command(["setcache"]) & SUDOERS)
+async def set_cache_cmd(client, message: Message):
+    if len(message.command) < 2:
+        cid = await get_cache_channel()
+        total = await get_cached_count()
+        return await message.reply_text(
+            '<blockquote><emoji id="5258332798409783582">🚀</emoji> '
+            "<b>ᴛᴇʟᴇɢʀᴀᴍ ᴀᴜᴅɪᴏ ᴄᴀᴄʜᴇ</b>\n\n"
+            f"<b>• ᴄʜᴀɴɴᴇʟ :</b> <code>{cid or 'ɴᴏᴛ sᴇᴛ'}</code>\n"
+            f"<b>• ᴄᴀᴄʜᴇᴅ sᴏɴɢs :</b> <code>{total}</code>\n\n"
+            "• sᴇᴛ : <code>/setcache -100xxxxxxxxxx</code>\n"
+            "• ᴏꜰꜰ : <code>/setcache off</code></blockquote>"
+        )
+    arg = message.command[1].strip().lower()
+    if arg in ("off", "disable", "none", "0"):
+        await set_cache_channel(None)
+        return await message.reply_text(
+            '<blockquote><emoji id="5377377257356537351">🌙</emoji> '
+            "<b>ᴄᴀᴄʜᴇ ᴄʜᴀɴɴᴇʟ ᴅɪsᴀʙʟᴇᴅ.</b></blockquote>"
+        )
+    try:
+        cid = int(arg)
+    except ValueError:
+        return await message.reply_text(
+            '<blockquote><emoji id="5397982951369622729">🏴‍☠️</emoji> '
+            "<b>ɪɴᴠᴀʟɪᴅ ᴄʜᴀɴɴᴇʟ ɪᴅ. ᴜsᴇ :</b> <code>/setcache -100xxxxxxxxxx</code></blockquote>"
+        )
+    await set_cache_channel(cid)
+    await message.reply_text(
+        '<blockquote><emoji id="5222108309795908493">✨</emoji> '
+        f"<b>ᴄᴀᴄʜᴇ ᴄʜᴀɴɴᴇʟ sᴇᴛ :</b> <code>{cid}</code>\n\n"
+        "ᴍᴀᴋᴇ sᴜʀᴇ ᴛʜᴇ ʙᴏᴛ ɪs ᴀɴ ᴀᴅᴍɪɴ ɪɴ ᴛʜɪs ᴄʜᴀɴɴᴇʟ.</blockquote>"
     )
 
 
@@ -121,7 +152,7 @@ async def autoplay_toggle_cb(client, CallbackQuery: CallbackQuery):
         check_chat, CallbackQuery.from_user.id
     ):
         return await CallbackQuery.answer(
-            "❌ ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴛᴏɢɢʟᴇ ᴀᴜᴛᴏᴘʟᴀʏ!",
+            "ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴛᴏɢɢʟᴇ ᴀᴜᴛᴏᴘʟᴀʏ!",
             show_alert=True,
         )
 
@@ -129,15 +160,14 @@ async def autoplay_toggle_cb(client, CallbackQuery: CallbackQuery):
     if mode:
         await autoplay_off(chat_id)
         new_mode = False
-        toast = "🔁 ᴀᴜᴛᴏᴘʟᴀʏ : ᴏꜰꜰ"
+        toast = "ᴀᴜᴛᴏᴘʟᴀʏ : ᴏꜰꜰ"
     else:
         await autoplay_on(chat_id)
         new_mode = True
-        toast = "🔁 ᴀᴜᴛᴏᴘʟᴀʏ : ᴏɴ"
+        toast = "ᴀᴜᴛᴏᴘʟᴀʏ : ᴏɴ"
 
     await CallbackQuery.answer(toast, show_alert=False)
 
-    # Agar Now Playing photo par button dabaya gaya hai toh sirf button update karo
     if CallbackQuery.message and CallbackQuery.message.photo:
         markup = CallbackQuery.message.reply_markup
         if markup and markup.inline_keyboard:
