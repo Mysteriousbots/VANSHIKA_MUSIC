@@ -28,6 +28,18 @@ COLOR_STYLES = [
     ButtonStyle.DEFAULT,
 ]
 
+# Premium Custom Emoji IDs
+EMOJI_ON = 5219899949281453881       # ✅
+EMOJI_OFF = 5222400230133081714      # 💔
+EMOJI_MUSIC = 5222472119295684375    # 🎶
+EMOJI_MIC = 5258500422393415126      # 🎤
+EMOJI_SPARKLE = 5222108309795908493  # ✨
+EMOJI_FIRE = 5222148368955877900     # 🔥
+EMOJI_BOLT = 5219943216781995020     # ⚡
+EMOJI_SNOW = 5219672809936006424     # ❄️
+EMOJI_SKULL = 5357592447557848986    # 💀
+EMOJI_BOOM = 5219901967916084166     # 💥
+
 AUTOPLAY_CACHE = {}
 
 
@@ -49,6 +61,7 @@ def autoplay_inline_button(chat_id: int) -> InlineKeyboardButton:
         text=" ᴀᴜᴛᴏᴘʟᴀʏ : ᴏɴ" if enabled else " ᴀᴜᴛᴏᴘʟᴀʏ : ᴏꜰꜰ",
         callback_data=f"autoplay_toggle|{chat_id}",
         style=ButtonStyle.SUCCESS if enabled else ButtonStyle.DANGER,
+        icon_custom_emoji_id=EMOJI_ON if enabled else EMOJI_OFF,
     )
 
 
@@ -59,11 +72,13 @@ def track_markup(_, videoid, user_id, channel, fplay):
                 text=_["P_B_1"],
                 callback_data=f"MusicStream {videoid}|{user_id}|a|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_MIC,
             ),
             InlineKeyboardButton(
                 text=_["P_B_2"],
                 callback_data=f"MusicStream {videoid}|{user_id}|v|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_FIRE,
             ),
         ],
         [
@@ -71,6 +86,7 @@ def track_markup(_, videoid, user_id, channel, fplay):
                 text=_["CLOSE_BUTTON"],
                 callback_data=f"forceclose {videoid}|{user_id}",
                 style=ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_SKULL,
             )
         ],
     ]
@@ -109,18 +125,19 @@ def stream_markup_timer(_, chat_id, played, dur):
                 text=f"{played} {bar} {dur}",
                 callback_data="GetTimer",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_MUSIC,
             )
         ],
         [
-            InlineKeyboardButton(text="▷", callback_data=f"ADMIN Resume|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="II", callback_data=f"ADMIN Pause|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="↻", callback_data=f"ADMIN Replay|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="‣‣I", callback_data=f"ADMIN Skip|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="▢", callback_data=f"ADMIN Stop|{chat_id}", style=auto_color()),
+            InlineKeyboardButton(text="▷", callback_data=f"ADMIN Resume|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
+            InlineKeyboardButton(text="II", callback_data=f"ADMIN Pause|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
+            InlineKeyboardButton(text="↻", callback_data=f"ADMIN Replay|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SPARKLE),
+            InlineKeyboardButton(text="‣‣I", callback_data=f"ADMIN Skip|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_FIRE),
+            InlineKeyboardButton(text="▢", callback_data=f"ADMIN Stop|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SKULL),
         ],
         [
-            InlineKeyboardButton(text="⪻ -𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="𝟸𝟶+ ⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color()),
+            InlineKeyboardButton(text="⪻ -𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
+            InlineKeyboardButton(text="𝟸𝟶+ ⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
         ],
         [
             autoplay_inline_button(chat_id),
@@ -130,6 +147,7 @@ def stream_markup_timer(_, chat_id, played, dur):
                 text=_["CLOSE_BUTTON"],
                 callback_data="close",
                 style=ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_SKULL,
             )
         ],
     ]
@@ -139,15 +157,15 @@ def stream_markup_timer(_, chat_id, played, dur):
 def stream_markup(_, chat_id):
     buttons = [
         [
-            InlineKeyboardButton(text="▷", callback_data=f"ADMIN Resume|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="II", callback_data=f"ADMIN Pause|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="↻", callback_data=f"ADMIN Replay|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="‣‣I", callback_data=f"ADMIN Skip|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="▢", callback_data=f"ADMIN Stop|{chat_id}", style=auto_color()),
+            InlineKeyboardButton(text="▷", callback_data=f"ADMIN Resume|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
+            InlineKeyboardButton(text="II", callback_data=f"ADMIN Pause|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
+            InlineKeyboardButton(text="↻", callback_data=f"ADMIN Replay|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SPARKLE),
+            InlineKeyboardButton(text="‣‣I", callback_data=f"ADMIN Skip|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_FIRE),
+            InlineKeyboardButton(text="▢", callback_data=f"ADMIN Stop|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SKULL),
         ],
         [
-            InlineKeyboardButton(text="⪻ -𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color()),
-            InlineKeyboardButton(text="𝟸𝟶+ ⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color()),
+            InlineKeyboardButton(text="⪻ -𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
+            InlineKeyboardButton(text="𝟸𝟶+ ⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
         ],
         [
             autoplay_inline_button(chat_id),
@@ -157,6 +175,7 @@ def stream_markup(_, chat_id):
                 text=_["CLOSE_BUTTON"],
                 callback_data="close",
                 style=ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_SKULL,
             )
         ],
     ]
@@ -170,11 +189,13 @@ def playlist_markup(_, videoid, user_id, ptype, channel, fplay):
                 text=_["P_B_1"],
                 callback_data=f"VanshikaPlaylists {videoid}|{user_id}|{ptype}|a|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_MIC,
             ),
             InlineKeyboardButton(
                 text=_["P_B_2"],
                 callback_data=f"VanshikaPlaylists {videoid}|{user_id}|{ptype}|v|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_FIRE,
             ),
         ],
         [
@@ -182,6 +203,7 @@ def playlist_markup(_, videoid, user_id, ptype, channel, fplay):
                 text=_["CLOSE_BUTTON"],
                 callback_data=f"forceclose {videoid}|{user_id}",
                 style=ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_SKULL,
             ),
         ],
     ]
@@ -195,6 +217,7 @@ def livestream_markup(_, videoid, user_id, mode, channel, fplay):
                 text=_["P_B_3"],
                 callback_data=f"LiveStream {videoid}|{user_id}|{mode}|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_BOOM,
             ),
         ],
         [
@@ -202,6 +225,7 @@ def livestream_markup(_, videoid, user_id, mode, channel, fplay):
                 text=_["CLOSE_BUTTON"],
                 callback_data=f"forceclose {videoid}|{user_id}",
                 style=ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_SKULL,
             ),
         ],
     ]
@@ -216,11 +240,13 @@ def slider_markup(_, videoid, user_id, query, query_type, channel, fplay):
                 text=_["P_B_1"],
                 callback_data=f"MusicStream {videoid}|{user_id}|a|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_MIC,
             ),
             InlineKeyboardButton(
                 text=_["P_B_2"],
                 callback_data=f"MusicStream {videoid}|{user_id}|v|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_FIRE,
             ),
         ],
         [
@@ -228,16 +254,19 @@ def slider_markup(_, videoid, user_id, query, query_type, channel, fplay):
                 text="◁",
                 callback_data=f"slider B|{query_type}|{query}|{user_id}|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_SPARKLE,
             ),
             InlineKeyboardButton(
                 text=_["CLOSE_BUTTON"],
                 callback_data=f"forceclose {query}|{user_id}",
                 style=ButtonStyle.DANGER,
+                icon_custom_emoji_id=EMOJI_SKULL,
             ),
             InlineKeyboardButton(
                 text="▷",
                 callback_data=f"slider F|{query_type}|{query}|{user_id}|{channel}|{fplay}",
                 style=auto_color(),
+                icon_custom_emoji_id=EMOJI_SPARKLE,
             ),
         ],
     ]
