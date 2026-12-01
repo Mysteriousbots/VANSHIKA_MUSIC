@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://t.me/MYSTERIOUSXBOTS">
-    <img src="https://files.catbox.moe/b2mohj.jpg" width="420" alt="VanshikaMusic">
+    <img src="https://files.catbox.moe/jt30wj.jpg" width="420" alt="VanshikaMusic">
   </a>
 </p>
 
