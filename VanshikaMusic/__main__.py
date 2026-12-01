@@ -36,7 +36,9 @@ async def init():
         and not config.STRING4
         and not config.STRING5
     ):
-        LOGGER(__name__).error("Assistant client variables not defined, exiting...")
+        LOGGER(__name__).error(
+            "𝐒𝐭𝐫𝐢𝐧𝐠 𝐒𝐞𝐬𝐬𝐢𝐨𝐧 𝐍𝐨𝐭 𝐅𝐢𝐥𝐥𝐞𝐝, 𝐏𝐥𝐞𝐚𝐬𝐞 𝐅𝐢𝐥𝐥 𝐀 𝐏𝐲𝐫𝐨𝐠𝐫𝐚𝐦 V2 𝐒𝐞𝐬𝐬𝐢𝐨𝐧 🤬"
+        )
         exit()
     await sudo()
     try:
@@ -51,44 +53,34 @@ async def init():
     await app.start()
     for all_module in ALL_MODULES:
         importlib.import_module("VanshikaMusic.plugins" + all_module)
-    LOGGER("VanshikaMusic.plugins").info("Successfully Imported Modules...")
+    LOGGER("VanshikaMusic.plugins").info("𝐀𝐥𝐥 𝐅𝐞𝐚𝐭𝐮𝐫𝐞𝐬 𝐋𝐨𝐚𝐝𝐞𝐝 𝐁𝐚𝐛𝐲 🥳...")
     await userbot.start()
     await Vanshika.start()
     try:
         await Vanshika.stream_call("https://te.legra.ph/file/29f784eb49d230ab62e9e.mp4")
     except NoActiveGroupCall:
         LOGGER("VanshikaMusic").error(
-            "Please turn on the videochat of your log group/channel.\n\nStopping Bot..."
+            "𝐏𝐥𝐞𝐚𝐬𝐞 𝐓𝐮𝐫𝐧 𝐎𝐧 𝐓𝐡𝐞 𝐕𝐢𝐝𝐞𝐨𝐜𝐡𝐚𝐭 𝐎𝐟 𝐘𝐨𝐮𝐫 𝐋𝐨𝐠 𝐆𝐫𝐨𝐮𝐩/𝐂𝐡𝐚𝐧𝐧𝐞𝐥.\n\n𝐒𝐭𝐨𝐩𝐩𝐢𝐧𝐠 𝐁𝐨𝐭..."
         )
         exit()
     except:
         pass
     await Vanshika.decorators()
     LOGGER("VanshikaMusic").info(
-        "\n"
-        "\033[1;31m❖ ══════════════════════════════════════════════════════════ ❖\033[0m\n"
-        "\033[1;31m██╗   ██╗ █████╗ ███╗   ██╗███████╗██╗  ██╗██╗██╗  ██╗ █████╗ \033[0m\n"
-        "\033[1;31m██║   ██║██╔══██╗████╗  ██║██╔════╝██║  ██║██║██║ ██╔╝██╔══██╗\033[0m\n"
-        "\033[1;35m██║   ██║███████║██╔██╗ ██║███████╗███████║██║█████╔╝ ███████║\033[0m\n"
-        "\033[1;35m╚██╗ ██╔╝██╔══██║██║╚██╗██║╚════██║██╔══██║██║██╔═██╗ ██╔══██║\033[0m\n"
-        "\033[1;36m ╚████╔╝ ██║  ██║██║ ╚████║███████║██║  ██║██║██║  ██╗██║  ██║\033[0m\n"
-        "\033[1;36m  ╚═══╝  ╚═╝  ╚═╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝\033[0m\n"
-        "\033[1;31m❖ ══════════════════════════════════════════════════════════ ❖\033[0m\n"
-        "\033[1;37m       ✨ ᴡᴇʟᴄᴏᴍᴇ ᴛᴏ ᴠᴀɴsʜɪᴋᴀ ᴍᴜsɪᴄ • ᴠᴄ ᴇɴɢɪɴᴇ ✨        \033[0m\n"
-        "\033[1;33m         👑 𝗠𝗔𝗗𝗘 𝗕𝗬 𝗥𝗢𝗡𝗔𝗞  •  𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦 𝗕𝗢𝗧𝗦 👑         \033[0m\n"
-        "\033[1;35m✦ ────────────────────────────────────────────────────────── ✦\033[0m\n"
-        "\033[1;32m   ▸ 𝗦𝗧𝗔𝗧𝗨𝗦   » \033[1;32m𝗢𝗡𝗟𝗜𝗡𝗘 & 𝗥𝗘𝗔𝗗𝗬 𝗧𝗢 𝗥𝗢𝗖𝗞 🔥\033[0m\n"
-        "\033[1;36m   ▸ 𝗥𝗘𝗣𝗢     » \033[1;37m𝗩𝗔𝗡𝗦𝗛𝗜𝗞𝗔_𝗠𝗨𝗦𝗜𝗖\033[0m\n"
-        "\033[1;35m   ▸ 𝗚𝗜𝗧𝗛𝗨𝗕   » \033[1;37m𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦𝗕𝗢𝗧𝗦\033[0m\n"
-        "\033[1;33m   ▸ 𝗖𝗢𝗡𝗧𝗔𝗖𝗧  » \033[1;37m@Oyeronak  |  @MYSTERIOUSXBOTS\033[0m\n"
-        "\033[1;31m❖ ══════════════════════════════════════════════════════════ ❖\033[0m\n"
-        "\033[1;36m   🎶 ᴜʟᴛʀᴀ-ʜᴅ ʟᴀɢ-ғʀᴇᴇ ᴛᴇʟᴇɢʀᴀᴍ ᴠᴄ ᴍᴜsɪᴄ sᴛʀᴇᴀᴍɪɴɢ ʙᴏᴛ 🎶   \033[0m\n"
-        "\033[1;31m❖ ══════════════════════════════════════════════════════════ ❖\033[0m\n"
+        "\n╔═════ஜ۩۞۩ஜ═════╗\n"
+        "  ♨️ 𝗠𝗔𝗗𝗘 𝗕𝗬 𝗥𝗢𝗡𝗔𝗞 ♨️\n"
+        "  ☠️ 𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦 𝗕𝗢𝗧𝗦 ☠️\n"
+        "╚═════ஜ۩۞۩ஜ═════╝"
     )
     await idle()
     await app.stop()
     await userbot.stop()
-    LOGGER("VanshikaMusic").info("𝗦𝗧𝗢𝗣𝗣𝗜𝗡𝗚 𝗩𝗔𝗡𝗦𝗛𝗜𝗞𝗔 𝗠𝗨𝗦𝗜𝗖 𝗕𝗢𝗧...")
+    LOGGER("VanshikaMusic").info(
+        "\n╔═════ஜ۩۞۩ஜ═════╗\n"
+        "  ♨️ 𝗠𝗔𝗗𝗘 𝗕𝗬 𝗥𝗢𝗡𝗔𝗞 ♨️\n"
+        "  ☠️ 𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦 𝗕𝗢𝗧𝗦 ☠️\n"
+        "╚═════ஜ۩۞۩ஜ═════╝"
+    )
 
 
 if __name__ == "__main__":
