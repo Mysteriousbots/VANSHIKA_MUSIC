@@ -1,16 +1,7 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
 import asyncio
@@ -45,6 +36,7 @@ from VanshikaMusic.utils.database import (
     get_lang,
     get_loop,
     group_assistant,
+    is_active_chat,
     is_autoend,
     music_on,
     remove_active_chat,
@@ -65,24 +57,92 @@ from strings import get_string
 
 autoend = {}
 counter = {}
+
 autoplay_history = {}
 autoplay_title_history = {}
+autoplay_history_loaded = set()
 autoplay_used_pool = {}
+autoplay_vibe = {}
+autoplay_generated_vids = {}
+autoplay_busy = set()
+
+autoplay_history_db = mongodb.autoplay_history
+
+
+def is_autoplay_busy(chat_id: int) -> bool:
+    return int(chat_id) in autoplay_busy
+
 
 _STOP_WORDS = {
     "official", "video", "audio", "lyrics", "lyrical", "full", "song",
     "songs", "hd", "4k", "status", "slowed", "reverb", "lofi", "remix",
     "cover", "ft", "feat", "music", "new", "latest", "hindi", "punjabi",
-    "bollywood", "track", "ringtone", "whatsapp", "version", "tseries",
-    "series", "sony", "zee", "saregama", "tips", "yrf", "by", "from",
+    "bhojpuri", "bollywood", "track", "ringtone", "whatsapp", "version",
+    "tseries", "series", "sony", "zee", "saregama", "tips", "yrf", "by",
+    "from", "wave", "worldwide", "records", "superhit", "hit", "hits",
 }
 
 _BAD_KEYWORDS = (
-    "jukebox", "nonstop", "non stop", "1 hour", "compilation", "podcast",
-    "interview", "trailer", "teaser", "reaction", "behind the scenes",
+    "jukebox", "nonstop", "non stop", "1 hour", "2 hour", "compilation",
+    "podcast", "interview", "trailer", "teaser", "reaction", "behind the scenes",
     "making of", "shorts", "ringtone", "whatsapp status", "mashup",
     "karaoke", "instrumental", "8d audio", "chipmunk", "unplugged cover",
     "live performance", "concert", "scene", "dialogue", "full movie",
+    "slowed", "reverb", "dj remix", "dj song", "top 10", "top 20",
+    "top 50", "all songs", "back to back", "status video", "reel",
+    "piano cover", "guitar cover", "flute cover", "female cover",
+    "male cover", "acoustic cover", "lofi flip", "bgm", "review",
+    "roast", "vlog", "episode", "news", "prank", "comedy",
+)
+
+_OFFICIAL_CHANNELS = (
+    "t-series", "sony music", "zee music", "yrf", "saregama", "tips",
+    "desi music factory", "play dmf", "warner music", "universal music",
+    "vyrl", "speed records", "white hill", "desi melodies", "coke studio",
+    "eros now", "junglee music", "times music", "panorama music",
+    "wave music", "hamar bhojpuri", "hum bhojpuri", "worldwide records",
+    "team films", "aadishakti", "maa amma", "global music junction",
+    "khesari music", "pawan singh", "drj records", "sur sangam",
+    "venus", "geet mp3", "jass records", "humble music", "rehaan records",
+    "arijit singh", "anuv jain", "karan aujla", "ap dhillon", "diljit dosanjh",
+    "shubh", "sidhu moose", "king", "jubin nautiyal", "vishal mishra",
+    "darshan raval", "atif aslam", "shreya ghoshal", "b praak",
+)
+
+_BHOJPURI_MARKERS = (
+    "bhojpuri", "baujpuri", "pawan singh", "khesari", "nirahua", "dinesh lal",
+    "ritesh pandey", "pramod premi", "arvind akela", "kallu", "samar singh",
+    "neelkamal", "shilpi raj", "akshara singh", "amrapali", "antara singh",
+    "gunjan singh", "ankush raja", "manoj tiwari", "ravi kishan", "tuntun yadav",
+    "shivani singh", "golu gold", "awdhesh premi", "kajal raghwani", "monalisa",
+    "priyanka singh", "indu sonali", "kalpana patowary", "rakesh mishra",
+    "wave music", "hamar bhojpuri", "hum bhojpuri", "worldwide records bhojpuri",
+    "team films bhojpuri", "aadishakti films", "maa amma films", "gmj",
+    "global music junction", "khesari music world", "pawan singh official",
+    "drj records bhojpuri", "sur sangam", "venus bhojpuri", "annapurna films",
+    "lollipop lagelu", "pudina", "raja ji", "kamariya", "lahanga", "lehenga",
+    "choliya", "bhatar", "piyawa", "saiyan", "saiya", "balamua", "devru",
+    "devra", "nathuniya", "chhalakata", "raate diya", "saj ke sawar ke",
+    "laal ghaghra", "aara ke", "babuan", "jila top", "marad", "palang",
+    "bhojpuriya", "othalali", "sadiya", "sorry sorry", "thik hai",
+    "भोजपुरी", "खेसारी", "पवन सिंह", "शिल्पी राज", "निरहुआ", "नीलकमल",
+    "राजा जी", "सईया", "बलम", "लहंगा", "कमरिया", "चोलिया", "पियवा", "भतार",
+)
+
+_PUNJABI_MARKERS = (
+    "punjabi", "panjabi", "karan aujla", "sidhu moose", "moosewala", "moose wala",
+    "diljit dosanjh", "ap dhillon", "shubh", "gurinder gill", "guru randhawa",
+    "harrdy sandhu", "hardy sandhu", "jass manak", "ammy virk", "parmish verma",
+    "mankirt aulakh", "b praak", "bohemia", "prem dhillon", "arjan dhillon",
+    "jordan sandhu", "nimrat khaira", "sunanda sharma", "babbu maan",
+    "garry sandhu", "gippy grewal", "jazzy b", "tarsem jassar", "satinder sartaaj",
+    "cheema y", "navaan sandhu", "harkirat sangha", "talwiinder", "harnoor",
+    "sharry mann", "kulwinder billa", "ranjit bawa", "amrit maan", "gurnam bhullar",
+    "speed records", "white hill music", "apna punjab", "jass records", "geet mp3",
+    "humble music", "rehaan records", "brown munde", "tauba tauba", "softly",
+    "excuses", "still rollin", "winning speech", "52 bars", "295", "jatt",
+    "jatti", "gabru", "mutiyaar", "pendu", "patiala", "laung laachi", "daku",
+    "8 parche", "3 peg", "qismat", "high rated gabru",
 )
 
 POPULAR_HINDI_SONGS = [
@@ -101,12 +161,16 @@ POPULAR_HINDI_SONGS = [
     "Tere Vaaste Zara Hatke Zara Bachke",
     "Aaj Ki Raat Stree 2",
     "Aayi Nai Stree 2",
-    "Tauba Tauba Karan Aujla",
+    "Khoobsurat Stree 2 Vishal Mishra",
     "Akhiyaan Gulaab Mitraz",
     "Jo Tum Mere Ho Anuv Jain",
     "Husn Anuv Jain",
     "Ishq Faheem Abdullah",
     "Tu Hai Kahan AUR",
+    "Raanjhan Do Patti Sachet Parampara",
+    "Sahiba Jasleen Royal Stebin Ben",
+    "Paro Aditya Rikhari",
+    "Finding Her Kushagra",
     "Tujhe Kitna Chahne Lage Kabir Singh",
     "Bekhayali Kabir Singh Sachet Tandon",
     "Kaise Hua Kabir Singh Vishal Mishra",
@@ -145,9 +209,6 @@ POPULAR_HINDI_SONGS = [
     "Pal Pal Dil Ke Paas Arijit Singh",
     "Maan Meri Jaan King",
     "Tu Aake Dekhle King",
-    "Excuses AP Dhillon",
-    "With You AP Dhillon",
-    "Softly Karan Aujla",
     "Tera Yaar Hoon Main Arijit Singh",
     "Zara Sa Jannat KK",
     "Tu Hi Meri Shab Hai KK",
@@ -168,13 +229,175 @@ POPULAR_HINDI_SONGS = [
     "Nashe Si Chadh Gayi Arijit Singh",
 ]
 
-_FALLBACK_HINDI_QUERIES = [
-    "T-Series most popular hindi songs official",
-    "Sony Music India romantic bollywood songs",
-    "Zee Music Company hit hindi songs official",
-    "YRF most popular bollywood songs",
-    "Arijit Singh best romantic songs official",
+POPULAR_PUNJABI_SONGS = [
+    "Tauba Tauba Karan Aujla",
+    "Softly Karan Aujla",
+    "Winning Speech Karan Aujla",
+    "Wavy Karan Aujla",
+    "Admirin You Karan Aujla",
+    "52 Bars Karan Aujla",
+    "On Top Karan Aujla",
+    "Chitta Kurta Karan Aujla",
+    "Excuses AP Dhillon",
+    "Brown Munde AP Dhillon",
+    "With You AP Dhillon",
+    "Insane AP Dhillon",
+    "Dil Nu AP Dhillon",
+    "Summer High AP Dhillon",
+    "295 Sidhu Moose Wala",
+    "So High Sidhu Moose Wala",
+    "Same Beef Sidhu Moose Wala",
+    "The Last Ride Sidhu Moose Wala",
+    "Levels Sidhu Moose Wala",
+    "Legend Sidhu Moose Wala",
+    "Lover Diljit Dosanjh",
+    "Born To Shine Diljit Dosanjh",
+    "GOAT Diljit Dosanjh",
+    "Lemonade Diljit Dosanjh",
+    "Naina Diljit Dosanjh",
+    "Hass Hass Diljit Dosanjh",
+    "Kinni Kinni Diljit Dosanjh",
+    "Still Rollin Shubh",
+    "Cheques Shubh",
+    "No Love Shubh",
+    "Elevated Shubh",
+    "One Love Shubh",
+    "King Shit Shubh",
+    "Baller Shubh",
+    "Supreme Shubh",
+    "Lehanga Jass Manak",
+    "Prada Jass Manak",
+    "Bijlee Bijlee Harrdy Sandhu",
+    "Kya Baat Ay Harrdy Sandhu",
+    "Backbone Harrdy Sandhu",
+    "High Rated Gabru Guru Randhawa",
+    "Lahore Guru Randhawa",
+    "Patola Guru Randhawa",
+    "Qismat Ammy Virk",
+    "Daku Inderpal Moga",
+    "8 Parche Baani Sandhu",
+    "3 Peg Sharry Mann",
+    "Laung Laachi Mannat Noor",
+    "Khyaal Talwiinder",
+    "Wishes Hasan Raheem Talwiinder",
 ]
+
+POPULAR_BHOJPURI_SONGS = [
+    "Lollipop Lagelu Pawan Singh",
+    "Chhalakata Hamro Jawaniya Pawan Singh",
+    "Raja Ji Ke Dilwa Pawan Singh",
+    "Laal Ghaghra Pawan Singh",
+    "Pudina Ae Haseena Pawan Singh",
+    "Hari Hari Odhani Pawan Singh",
+    "Aara Ke Othalali Pawan Singh",
+    "Sadiya Pawan Singh",
+    "Raate Diya Butake Pawan Singh",
+    "Mohabbat Ab Bechata Pawan Singh",
+    "Jila Top Lagelu Pawan Singh",
+    "Babuan Pawan Singh",
+    "Chumma Pawan Singh",
+    "Dhani Ho Sab Dhan Pawan Singh",
+    "Jawani Kya Achar Dalogi Pawan Singh",
+    "Nathuniya Khesari Lal Yadav",
+    "Saj Ke Sawar Ke Khesari Lal Yadav",
+    "Thik Hai Khesari Lal Yadav",
+    "Tabla Khesari Lal Yadav",
+    "Do Ghoont Khesari Lal Yadav",
+    "Lalki Odhaniya Khesari Lal Yadav",
+    "Aam Ke Swad Khesari Lal Yadav",
+    "Coolar Kurti Me Laga La Khesari Lal Yadav",
+    "Balam Ji Love You Khesari Lal Yadav",
+    "Piya Ji Ke Muski Khesari Lal Yadav",
+    "Sarso Ke Sagiya Khesari Lal Yadav",
+    "Palang Sagwan Ke Khesari Lal Yadav",
+    "Katore Katore Khesari Lal Yadav",
+    "Laga Ke Fair Lovely Khesari Lal Yadav",
+    "Marad Abhi Bacha Ba Khesari Lal Yadav",
+    "Heroine Neelkamal Singh",
+    "Kamariya Dole Neelkamal Singh",
+    "Garmi Neelkamal Singh",
+    "Marab Goli Neelkamal Singh",
+    "Piyawa Se Pahile Ritesh Pandey",
+    "Hello Koun Ritesh Pandey",
+    "Gori Tori Chunari Ba Lal Lal Re Ritesh Pandey",
+    "Lehanga Lucknowa Antara Singh Priyanka",
+    "Khesariya Ke Gana Khesari Lal Yadav",
+    "Raja Ji Pawan Singh",
+    "Hamar Wala Dance Pawan Singh",
+    "Kamariya Patre Patre Pawan Singh",
+    "Bhatar Aiehe Holi Ke Baad Khesari Lal Yadav",
+    "Dhadakata Chhatiya Pawan Singh",
+    "Bhojpuriya Raja Pawan Singh",
+    "Aaj Bhar Dheel Da Pawan Singh",
+    "Lalki Tikuliya Khesari Lal Yadav",
+    "Sariya Karja Khesari Lal Yadav",
+    "Sorry Sorry Pawan Singh",
+    "Hamar Jaan Pawan Singh",
+]
+
+_VIBE_POOLS = {
+    "hindi": POPULAR_HINDI_SONGS,
+    "punjabi": POPULAR_PUNJABI_SONGS,
+    "bhojpuri": POPULAR_BHOJPURI_SONGS,
+}
+
+_VIBE_FALLBACK_QUERIES = {
+    "hindi": [
+        "T-Series most popular hindi songs official",
+        "Sony Music India romantic bollywood songs",
+        "Zee Music Company hit hindi songs official",
+        "YRF most popular bollywood songs",
+        "Arijit Singh best romantic songs official",
+    ],
+    "punjabi": [
+        "Speed Records most popular punjabi songs official",
+        "Karan Aujla top hit punjabi songs official",
+        "Diljit Dosanjh most popular punjabi songs official",
+        "AP Dhillon Shubh hit punjabi songs official",
+    ],
+    "bhojpuri": [
+        "Pawan Singh superhit bhojpuri songs official",
+        "Khesari Lal Yadav superhit bhojpuri songs official",
+        "Neelkamal Singh superhit bhojpuri songs official",
+        "Wave Music superhit bhojpuri songs",
+        "Saregama Hum Bhojpuri hit songs",
+    ],
+}
+
+
+def _match_vibe_text(text: str):
+    raw = str(text or "")
+    low = raw.lower()
+    if any(m in low for m in _BHOJPURI_MARKERS):
+        return "bhojpuri"
+    if re.search(r"[\u0A00-\u0A7F]", raw) or any(m in low for m in _PUNJABI_MARKERS):
+        return "punjabi"
+    return None
+
+
+async def _detect_vibe_smart(title: str, vidid: str = "") -> str:
+    direct = _match_vibe_text(title)
+    if direct:
+        return direct
+
+    if vidid and len(str(vidid)) == 11:
+        try:
+            search = VideosSearch(f"https://www.youtube.com/watch?v={vidid}", limit=1)
+            res = (await search.next()).get("result") or []
+            if res:
+                item = res[0]
+                full_title = item.get("title") or ""
+                channel = (item.get("channel") or {}).get("name") or ""
+                desc = " ".join(
+                    s.get("text", "") for s in (item.get("descriptionSnippet") or [])
+                )
+                detected = _match_vibe_text(f"{full_title} {channel} {desc}")
+                if detected:
+                    return detected
+        except Exception as e:
+            LOGGER(__name__).warning(f"Smart vibe lookup error: {e}")
+
+    return "hindi"
 
 
 def _clean_text(text: str) -> str:
@@ -185,7 +408,7 @@ def _clean_text(text: str) -> str:
 
 
 def _primary_segment(title: str) -> str:
-    parts = re.split(r"\s*[\|\-\–\—\:/]+\s*", str(title))
+    parts = re.split(r"\s*[\|\-\–\—\:/•]+\s*", str(title))
     for part in parts:
         cleaned = _clean_text(part)
         if len(cleaned) >= 3:
@@ -209,33 +432,81 @@ def _is_same_song(title_a: str, title_b: str) -> bool:
             return True
         if len(seg_b) >= 4 and (seg_b in full_a or seg_b in seg_a):
             return True
-        if SequenceMatcher(None, seg_a, seg_b).ratio() >= 0.68:
+        if SequenceMatcher(None, seg_a, seg_b).ratio() >= 0.65:
             return True
 
-    if SequenceMatcher(None, full_a, full_b).ratio() >= 0.65:
+    if SequenceMatcher(None, full_a, full_b).ratio() >= 0.62:
         return True
 
     set_a = set(full_a.split())
     set_b = set(full_b.split())
     common = set_a & set_b
-    if len(common) >= 3 and (len(common) / min(len(set_a), len(set_b))) >= 0.55:
+    if len(common) >= 2 and (len(common) / min(len(set_a), len(set_b))) >= 0.55:
         return True
 
     return False
 
 
+async def _load_history_db(chat_id: int):
+    if chat_id in autoplay_history_loaded:
+        return
+    autoplay_history_loaded.add(chat_id)
+    try:
+        doc = await autoplay_history_db.find_one({"chat_id": chat_id})
+        if doc:
+            vid_hist = autoplay_history.setdefault(chat_id, [])
+            for v in doc.get("vidids", []):
+                if v and v not in vid_hist:
+                    vid_hist.append(v)
+            autoplay_history[chat_id] = vid_hist[-150:]
+
+            title_hist = autoplay_title_history.setdefault(chat_id, [])
+            for t in doc.get("titles", []):
+                if t and t not in title_hist:
+                    title_hist.append(t)
+            autoplay_title_history[chat_id] = title_hist[-150:]
+    except Exception as e:
+        LOGGER(__name__).warning(f"Autoplay history load error: {e}")
+
+
+async def _save_history_db(chat_id: int):
+    try:
+        await autoplay_history_db.update_one(
+            {"chat_id": chat_id},
+            {
+                "$set": {
+                    "vidids": autoplay_history.get(chat_id, [])[-150:],
+                    "titles": autoplay_title_history.get(chat_id, [])[-150:],
+                }
+            },
+            upsert=True,
+        )
+    except Exception as e:
+        LOGGER(__name__).warning(f"Autoplay history save error: {e}")
+
+
 def _record_history(chat_id: int, vidid: str, title: str):
+    changed = False
     vid_hist = autoplay_history.setdefault(chat_id, [])
     if vidid and vidid not in vid_hist:
         vid_hist.append(vidid)
-    if len(vid_hist) > 80:
-        autoplay_history[chat_id] = vid_hist[-80:]
+        changed = True
+    if len(vid_hist) > 150:
+        autoplay_history[chat_id] = vid_hist[-150:]
 
     title_hist = autoplay_title_history.setdefault(chat_id, [])
     if title and title not in title_hist:
         title_hist.append(title)
-    if len(title_hist) > 80:
-        autoplay_title_history[chat_id] = title_hist[-80:]
+        changed = True
+    if len(title_hist) > 150:
+        autoplay_title_history[chat_id] = title_hist[-150:]
+
+    if changed:
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(_save_history_db(chat_id))
+        except RuntimeError:
+            pass
 
 
 async def _is_autoplay_enabled(chat_id: int, original_chat_id: int = None) -> bool:
@@ -270,86 +541,145 @@ async def _safe_gen_thumb(videoid: str) -> str:
     return f"https://i.ytimg.com/vi/{videoid}/hqdefault.jpg"
 
 
-async def _get_autoplay_track(chat_id: int, last_title: str, last_vidid: str):
-    _record_history(chat_id, last_vidid, last_title)
-    vid_hist = autoplay_history.get(chat_id, [])
-    title_hist = autoplay_title_history.get(chat_id, [])
-    used_pool = autoplay_used_pool.setdefault(chat_id, set())
+def _pick_best_candidate(results, vid_hist, title_hist, queued_vids):
+    official_hits = []
+    clean_hits = []
 
-    def _is_valid_candidate(vid, title, sec):
-        if not vid or not title or vid in vid_hist:
-            return False
+    for item in results:
+        vid = item.get("id")
+        dur = item.get("duration")
+        title = item.get("title")
+        if not vid or not dur or not title:
+            continue
+        if vid in vid_hist or vid in queued_vids:
+            continue
+
         low_title = title.lower()
         if any(bad in low_title for bad in _BAD_KEYWORDS):
-            return False
+            continue
         if any(_is_same_song(title, old) for old in title_hist):
-            return False
-        if sec < 120 or sec > 480:
-            return False
-        return True
+            continue
 
-    # 1. Primary: Curated Most Popular Hindi Hits Pool
-    available = [
-        s
-        for s in POPULAR_HINDI_SONGS
-        if s not in used_pool and not any(_is_same_song(s, old) for old in title_hist)
-    ]
-    if not available:
-        used_pool.clear()
+        try:
+            sec = int(time_to_seconds(dur))
+        except Exception:
+            continue
+        if sec < 110 or sec > 450:
+            continue
+
+        channel = str((item.get("channel") or {}).get("name") or "").lower()
+        is_official = any(lbl in channel for lbl in _OFFICIAL_CHANNELS)
+        if is_official:
+            official_hits.append((vid, title, dur, sec))
+        else:
+            clean_hits.append((vid, title, dur, sec))
+
+    if official_hits:
+        return official_hits[0]
+    if clean_hits:
+        return clean_hits[0]
+    return None
+
+
+async def _get_autoplay_track(
+    chat_id: int, last_title: str, last_vidid: str, last_by: str = ""
+):
+    await _load_history_db(chat_id)
+    _record_history(chat_id, last_vidid, last_title)
+
+    gen_vids = autoplay_generated_vids.setdefault(chat_id, set())
+    was_autoplay = (
+        "ᴀᴜᴛᴏᴘʟᴀʏ" in str(last_by)
+        or "autoplay" in str(last_by).lower()
+        or (last_vidid and last_vidid in gen_vids)
+    )
+
+    if not was_autoplay:
+        vibe = await _detect_vibe_smart(last_title, last_vidid)
+        autoplay_vibe[chat_id] = vibe
+    else:
+        vibe = autoplay_vibe.get(chat_id) or await _detect_vibe_smart(
+            last_title, last_vidid
+        )
+        autoplay_vibe[chat_id] = vibe
+
+    pool = _VIBE_POOLS.get(vibe, POPULAR_HINDI_SONGS)
+    used_key = (chat_id, vibe)
+    used_pool = autoplay_used_pool.setdefault(used_key, set())
+    queued_vids = {
+        x.get("vidid") for x in (db.get(chat_id) or []) if isinstance(x, dict)
+    }
+
+    async def _search_cycle(strict_history: bool):
+        vid_hist = (
+            autoplay_history.get(chat_id, [])
+            if strict_history
+            else autoplay_history.get(chat_id, [])[-15:]
+        )
+        title_hist = (
+            autoplay_title_history.get(chat_id, [])
+            if strict_history
+            else autoplay_title_history.get(chat_id, [])[-15:]
+        )
+
         available = [
             s
-            for s in POPULAR_HINDI_SONGS
-            if not any(_is_same_song(s, old) for old in title_hist)
-        ] or list(POPULAR_HINDI_SONGS)
+            for s in pool
+            if s not in used_pool
+            and not any(_is_same_song(s, old) for old in title_hist)
+        ]
+        if not available:
+            used_pool.clear()
+            available = [
+                s
+                for s in pool
+                if not any(_is_same_song(s, old) for old in title_hist)
+            ] or list(pool)
 
-    random.shuffle(available)
-    for song_query in available[:5]:
-        used_pool.add(song_query)
-        try:
-            search = VideosSearch(f"{song_query} official song", limit=6)
-            results = (await search.next()).get("result") or []
-            for item in results:
-                vid = item.get("id")
-                dur = item.get("duration")
-                title = item.get("title")
-                if not vid or not dur or not title:
-                    continue
-                try:
-                    sec = int(time_to_seconds(dur))
-                except Exception:
-                    continue
-                if _is_valid_candidate(vid, title, sec):
-                    _record_history(chat_id, vid, title)
-                    return (vid, title, dur, sec)
-        except Exception as e:
-            LOGGER(__name__).warning(f"Autoplay Hindi pool search error: {e}")
+        random.shuffle(available)
+        suffix = "bhojpuri song" if vibe == "bhojpuri" else "official song"
+        for song_query in available[:8]:
+            used_pool.add(song_query)
+            try:
+                search = VideosSearch(f"{song_query} {suffix}", limit=8)
+                results = (await search.next()).get("result") or []
+                picked = _pick_best_candidate(results, vid_hist, title_hist, queued_vids)
+                if picked:
+                    return picked
+            except Exception as e:
+                LOGGER(__name__).warning(f"Autoplay {vibe} pool search error: {e}")
 
-    # 2. Fallback: Official Hindi Music Labels
-    for q in random.sample(_FALLBACK_HINDI_QUERIES, k=2):
-        try:
-            search = VideosSearch(q, limit=15)
-            results = (await search.next()).get("result") or []
-            candidates = []
-            for item in results:
-                vid = item.get("id")
-                dur = item.get("duration")
-                title = item.get("title")
-                if not vid or not dur or not title:
-                    continue
-                try:
-                    sec = int(time_to_seconds(dur))
-                except Exception:
-                    continue
-                if _is_valid_candidate(vid, title, sec):
-                    candidates.append((vid, title, dur, sec))
-            if candidates:
-                chosen = random.choice(candidates[:6])
-                _record_history(chat_id, chosen[0], chosen[1])
-                return chosen
-        except Exception as e:
-            LOGGER(__name__).warning(f"Autoplay fallback search error: {e}")
+        fallback_queries = _VIBE_FALLBACK_QUERIES.get(
+            vibe, _VIBE_FALLBACK_QUERIES["hindi"]
+        )
+        for q in random.sample(fallback_queries, k=min(3, len(fallback_queries))):
+            try:
+                search = VideosSearch(q, limit=18)
+                results = (await search.next()).get("result") or []
+                picked = _pick_best_candidate(results, vid_hist, title_hist, queued_vids)
+                if picked:
+                    return picked
+            except Exception as e:
+                LOGGER(__name__).warning(f"Autoplay {vibe} fallback search error: {e}")
+        return None
 
-    LOGGER(__name__).warning(f"No autoplay candidates found for chat: {chat_id}")
+    # Pass 1: Strict full no-repeat history (last 150 songs)
+    chosen = await _search_cycle(strict_history=True)
+
+    # Pass 2: Unlimited cycle — agar poora pool khatam ho jaye toh sirf last 15 skip karke fresh chalao
+    if not chosen:
+        used_pool.clear()
+        autoplay_history[chat_id] = autoplay_history.get(chat_id, [])[-15:]
+        autoplay_title_history[chat_id] = autoplay_title_history.get(chat_id, [])[-15:]
+        chosen = await _search_cycle(strict_history=False)
+
+    if chosen:
+        vid, title, dur, sec = chosen
+        _record_history(chat_id, vid, title)
+        gen_vids.add(vid)
+        return (vid, title, dur, sec)
+
+    LOGGER(__name__).warning(f"No autoplay candidates found for chat: {chat_id} ({vibe})")
     return None
 
 
@@ -421,6 +751,7 @@ class Call(PyTgCalls):
         await assistant.resume_stream(chat_id)
 
     async def stop_stream(self, chat_id: int):
+        autoplay_busy.discard(int(chat_id))
         assistant = await group_assistant(self, chat_id)
         try:
             await _clear_(chat_id)
@@ -429,6 +760,7 @@ class Call(PyTgCalls):
             pass
 
     async def stop_stream_force(self, chat_id: int):
+        autoplay_busy.discard(int(chat_id))
         try:
             if config.STRING1:
                 await self.one.leave_group_call(chat_id)
@@ -529,6 +861,7 @@ class Call(PyTgCalls):
             db[chat_id][0]["speed"] = speed
 
     async def force_stop_stream(self, chat_id: int):
+        autoplay_busy.discard(int(chat_id))
         assistant = await group_assistant(self, chat_id)
         try:
             check = db.get(chat_id)
@@ -633,7 +966,169 @@ class Call(PyTgCalls):
             if users == 1:
                 autoend[chat_id] = datetime.now() + timedelta(minutes=1)
 
+    async def trigger_autoplay(
+        self,
+        chat_id: int,
+        original_chat_id: int,
+        popped: dict,
+        _,
+        reply_msg=None,
+        client=None,
+    ) -> bool:
+        if int(chat_id) in autoplay_busy:
+            return True
+
+        autoplay_busy.add(int(chat_id))
+        mystic = None
+        try:
+            streamtype = popped.get("streamtype", "audio")
+            video = True if str(streamtype) == "video" else False
+            last_title = popped.get("title", "")
+            last_vidid = popped.get("vidid", "")
+            last_by = popped.get("by", "")
+
+            try:
+                if reply_msg:
+                    mystic = await reply_msg.reply_text(_["call_7"])
+                else:
+                    mystic = await app.send_message(original_chat_id, _["call_7"])
+            except Exception:
+                mystic = None
+
+            for _attempt in range(5):
+                if not await is_active_chat(chat_id):
+                    break
+                if not await _is_autoplay_enabled(chat_id, original_chat_id):
+                    break
+
+                next_track = await _get_autoplay_track(
+                    chat_id, last_title, last_vidid, last_by
+                )
+                if not next_track:
+                    await asyncio.sleep(1)
+                    continue
+
+                next_vid, next_title, next_dur, next_sec = next_track
+                last_title = next_title
+                last_vidid = next_vid
+                last_by = "ᴀᴜᴛᴏᴘʟᴀʏ"
+
+                try:
+                    file_path, direct = await YouTube.download(
+                        next_vid,
+                        mystic,
+                        videoid=True,
+                        video=video,
+                    )
+                except Exception as e:
+                    LOGGER(__name__).warning(
+                        f"Autoplay download retry ({_attempt + 1}/5) for {next_vid}: {e}"
+                    )
+                    continue
+
+                if not file_path:
+                    continue
+
+                if not await is_active_chat(chat_id) or not await _is_autoplay_enabled(
+                    chat_id, original_chat_id
+                ):
+                    break
+
+                try:
+                    if client is not None:
+                        stream = (
+                            AudioVideoPiped(
+                                file_path,
+                                audio_parameters=HighQualityAudio(),
+                                video_parameters=MediumQualityVideo(),
+                            )
+                            if video
+                            else AudioPiped(
+                                file_path,
+                                audio_parameters=HighQualityAudio(),
+                            )
+                        )
+                        await client.change_stream(chat_id, stream)
+                    else:
+                        await self.skip_stream(chat_id, file_path, video=video)
+                except Exception as e:
+                    LOGGER(__name__).warning(
+                        f"Autoplay stream retry ({_attempt + 1}/5) for {next_vid}: {e}"
+                    )
+                    continue
+
+                entry = {
+                    "title": next_title,
+                    "dur": next_dur,
+                    "streamtype": streamtype,
+                    "by": "ᴀᴜᴛᴏᴘʟᴀʏ",
+                    "chat_id": original_chat_id,
+                    "file": file_path,
+                    "vidid": next_vid,
+                    "seconds": next_sec,
+                    "played": 0,
+                }
+                db.setdefault(chat_id, []).insert(0, entry)
+
+                if mystic:
+                    try:
+                        await mystic.delete()
+                    except Exception:
+                        pass
+                    mystic = None
+
+                img = await _safe_gen_thumb(next_vid)
+                button = stream_markup(_, chat_id)
+                cap = _["stream_1"].format(
+                    f"https://t.me/{app.username}?start=info_{next_vid}",
+                    next_title.title()[:23],
+                    next_dur,
+                    "ᴀᴜᴛᴏᴘʟᴀʏ",
+                )
+                try:
+                    if reply_msg:
+                        run = await reply_msg.reply_photo(
+                            photo=img,
+                            caption=cap,
+                            reply_markup=InlineKeyboardMarkup(button),
+                        )
+                    else:
+                        run = await app.send_photo(
+                            chat_id=original_chat_id,
+                            photo=img,
+                            caption=cap,
+                            reply_markup=InlineKeyboardMarkup(button),
+                        )
+                except Exception:
+                    if reply_msg:
+                        run = await reply_msg.reply_photo(
+                            photo=config.STREAM_IMG_URL,
+                            caption=cap,
+                            reply_markup=InlineKeyboardMarkup(button),
+                        )
+                    else:
+                        run = await app.send_photo(
+                            chat_id=original_chat_id,
+                            photo=config.STREAM_IMG_URL,
+                            caption=cap,
+                            reply_markup=InlineKeyboardMarkup(button),
+                        )
+                db[chat_id][0]["mystic"] = run
+                db[chat_id][0]["markup"] = "stream"
+                return True
+
+            if mystic:
+                try:
+                    await mystic.delete()
+                except Exception:
+                    pass
+            return False
+        finally:
+            autoplay_busy.discard(int(chat_id))
+
     async def change_stream(self, client, chat_id):
+        if int(chat_id) in autoplay_busy:
+            return
         check = db.get(chat_id)
         popped = None
         loop = await get_loop(chat_id)
@@ -647,36 +1142,29 @@ class Call(PyTgCalls):
                 _record_history(
                     chat_id, popped.get("vidid", ""), popped.get("title", "")
                 )
-            await auto_clean(popped)
+                try:
+                    await auto_clean(popped)
+                except Exception:
+                    pass
             if not check:
                 if popped and await _is_autoplay_enabled(
                     chat_id, popped.get("chat_id")
                 ):
-                    last_title = popped.get("title", "")
-                    last_vidid = popped.get("vidid", "")
-                    next_track = await _get_autoplay_track(
-                        chat_id, last_title, last_vidid
+                    language = await get_lang(chat_id)
+                    _ = get_string(language)
+                    played_ok = await self.trigger_autoplay(
+                        chat_id=chat_id,
+                        original_chat_id=popped.get("chat_id", chat_id),
+                        popped=popped,
+                        _=_,
+                        client=client,
                     )
-                    if next_track:
-                        next_vid, next_title, next_dur, next_sec = next_track
-                        db[chat_id].append(
-                            {
-                                "title": next_title,
-                                "dur": next_dur,
-                                "streamtype": popped.get("streamtype", "audio"),
-                                "by": "🔁 ᴀᴜᴛᴏᴘʟᴀʏ",
-                                "chat_id": popped.get("chat_id", chat_id),
-                                "file": f"vid_{next_vid}",
-                                "vidid": next_vid,
-                                "seconds": next_sec,
-                                "played": 0,
-                            }
-                        )
-                        check = db.get(chat_id)
-                if not check:
-                    await _clear_(chat_id)
-                    return await client.leave_group_call(chat_id)
-        except:
+                    if played_ok:
+                        return
+                await _clear_(chat_id)
+                return await client.leave_group_call(chat_id)
+        except Exception as e:
+            LOGGER(__name__).warning(f"change_stream error: {e}")
             try:
                 await _clear_(chat_id)
                 return await client.leave_group_call(chat_id)
@@ -758,7 +1246,7 @@ class Call(PyTgCalls):
                         video=True if str(streamtype) == "video" else False,
                     )
                 except Exception as e:
-                    LOGGER(__name__).warning(f"Autoplay download error: {e}")
+                    LOGGER(__name__).warning(f"Queue download error: {e}")
                     return await mystic.edit_text(_["call_6"])
                 if not file_path:
                     return await mystic.edit_text(_["call_6"])
@@ -777,7 +1265,7 @@ class Call(PyTgCalls):
                 try:
                     await client.change_stream(chat_id, stream)
                 except Exception as e:
-                    LOGGER(__name__).warning(f"Autoplay stream switch error: {e}")
+                    LOGGER(__name__).warning(f"Queue stream switch error: {e}")
                     try:
                         await mystic.edit_text(_["call_6"])
                     except Exception:
@@ -924,6 +1412,12 @@ class Call(PyTgCalls):
 
     async def start(self):
         LOGGER(__name__).info("Starting PyTgCalls Client...\n")
+        try:
+            async for doc in mongodb.autoplay.find({"enabled": True}):
+                if doc.get("chat_id") is not None:
+                    set_autoplay_cache(doc["chat_id"], True)
+        except Exception as e:
+            LOGGER(__name__).warning(f"Autoplay cache preload error: {e}")
         if config.STRING1:
             await self.one.start()
         if config.STRING2:
