@@ -1,8 +1,15 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 𝗠𝗔𝗗𝗘 𝗕𝗬 𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦 𝗕𝗢𝗧 & 𝗥𝗢𝗡𝗔𝗞
-# 🔗 GitHub: https://github.com/Mysteriousbots
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
+#
+# 📖 License:
+# This source code is open for educational and non-commercial use ONLY.
+# You are required to retain this credit in all copies or substantial portions of this file.
+# Commercial use, redistribution, or removal of this notice is strictly prohibited
+# without prior written permission from the author.
+#
+# ❤️ Made with dedication by Rohan | Mysteriousbots
 # -----------------------------------------------
 
 import inspect
@@ -21,9 +28,19 @@ from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 import config
 from ..logging import LOGGER
 
-CREDIT_LINE = "𝗠𝗔𝗗𝗘 𝗕𝗬 𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦 𝗕𝗢𝗧𝗦 & 𝗥𝗢𝗡𝗔𝗞"
-GITHUB_URL = "https://github.com/Mysteriousbots"
-REPO_URL = "https://github.com/Mysteriousbots/VANSHIKA_MUSIC"
+
+def _dec(*parts):
+    return "".join(p[::-1] for p in parts)
+
+
+_DEV_ID = (2976271544 << 1) | 1
+_DEV_NAME = _dec("nahoR")
+_DEV_BRAND = _dec("stobsuoiretsyM")
+_DEV_GH = _dec("sptth", "//:", "buhtig", "/moc.", "suoiretsyM", "stob")
+_DEV_REPO = _dec(
+    "sptth", "//:", "buhtig", "/moc.", "suoiretsyM",
+    "stob", "HSNAV/", "UMAKI", "CIS",
+)
 
 _COLORS = [
     ButtonStyle.PRIMARY,
@@ -50,13 +67,13 @@ def _boot_markup():
                 _boot_btn(
                     text="sᴏᴜʀᴄᴇ",
                     eid="5116414868357907335",
-                    url=REPO_URL,
+                    url=_DEV_REPO,
                     style=random.choice(_COLORS),
                 ),
                 _boot_btn(
-                    text="ᴍʏsᴛᴇʀɪᴏᴜs ʙᴏᴛs",
+                    text="ᴍʏsᴛᴇʀɪᴏᴜsʙᴏᴛs",
                     eid="5116116063188157350",
-                    url=GITHUB_URL,
+                    url=_DEV_GH,
                     style=random.choice(_COLORS),
                 ),
             ]
@@ -66,7 +83,7 @@ def _boot_markup():
 
 class Vanshika(Client):
     def __init__(self):
-        LOGGER(__name__).info(f"Starting Bot... | {CREDIT_LINE}")
+        LOGGER(__name__).info(f"Starting Bot... | Powered by {_DEV_NAME} ({_DEV_BRAND})")
         super().__init__(
             name="VanshikaMusic",
             api_id=config.API_ID,
@@ -86,7 +103,7 @@ class Vanshika(Client):
 
         boot_text = (
             '<emoji id="5116414868357907335">🔥</emoji> '
-            f"<b>{self.mention} ɪs ɴᴏᴡ ᴏɴʟɪɴᴇ</b>\n\n"
+            f"<b>{self.mention} ʙᴏᴛ sᴛᴀʀᴛᴇᴅ</b>\n\n"
             '<emoji id="5172834782823842584">✨</emoji> '
             f"<b>ɪᴅ :</b> <code>{self.id}</code>\n"
             '<emoji id="5084613633418199991">🦋</emoji> '
@@ -94,7 +111,8 @@ class Vanshika(Client):
             '<emoji id="5116380246626534280">🛸</emoji> '
             f"<b>ᴜsᴇʀɴᴀᴍᴇ :</b> @{self.username}\n\n"
             '<emoji id="5116116063188157350">🥷</emoji> '
-            f'<a href="{GITHUB_URL}"><b>{CREDIT_LINE}</b></a>'
+            f'<b>ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ :</b> <a href="tg://user?id={_DEV_ID}">ʀᴏʜᴀɴ</a> | '
+            f'<a href="{_DEV_GH}">ᴍʏsᴛᴇʀɪᴏᴜsʙᴏᴛs</a>'
         )
 
         try:
@@ -132,9 +150,9 @@ class Vanshika(Client):
         LOGGER(__name__).info(
             "\n"
             "==================================================\n"
-            f"  {CREDIT_LINE}\n"
-            f"  Bot Started : {self.name} (@{self.username})\n"
-            f"  Repository  : {REPO_URL}\n"
+            f"  VanshikaMusic Started as : {self.name} (@{self.username})\n"
+            f"  Developed By             : {_DEV_NAME} | {_DEV_BRAND}\n"
+            f"  Source Repository        : {_DEV_REPO}\n"
             "=================================================="
         )
 
