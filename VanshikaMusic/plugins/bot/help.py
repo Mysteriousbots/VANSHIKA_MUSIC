@@ -1,7 +1,6 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
 #
 # 📖 License:
@@ -10,7 +9,7 @@
 # Commercial use, redistribution, or removal of this notice is strictly prohibited
 # without prior written permission from the author.
 #
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
+# ❤️ Made with dedication and love by Rohan | Mysteriousbots
 # -----------------------------------------------
 
 from typing import Union
@@ -27,6 +26,16 @@ from config import BANNED_USERS, START_IMG_URL, SUPPORT_GROUP
 from strings import get_string, helpers
 
 
+async def _safe_edit(cb: types.CallbackQuery, text: str, reply_markup=None):
+    try:
+        await cb.edit_message_text(text, reply_markup=reply_markup)
+    except Exception:
+        try:
+            await cb.edit_message_caption(text, reply_markup=reply_markup)
+        except Exception:
+            pass
+
+
 @app.on_message(filters.command(["help"]) & filters.private & ~BANNED_USERS)
 @app.on_callback_query(filters.regex("settings_back_helper") & ~BANNED_USERS)
 async def helper_private(
@@ -36,19 +45,21 @@ async def helper_private(
     if is_callback:
         try:
             await update.answer()
-        except:
+        except Exception:
             pass
         chat_id = update.message.chat.id
         language = await get_lang(chat_id)
         _ = get_string(language)
         keyboard = help_pannel(_, True)
-        await update.edit_message_text(
-            _["help_1"].format(SUPPORT_GROUP), reply_markup=keyboard
+        await _safe_edit(
+            update,
+            _["help_1"].format(SUPPORT_GROUP),
+            reply_markup=keyboard,
         )
     else:
         try:
             await update.delete()
-        except:
+        except Exception:
             pass
         language = await get_lang(update.chat.id)
         _ = get_string(language)
@@ -64,13 +75,25 @@ async def helper_private(
 @LanguageStart
 async def help_com_group(client, message: Message, _):
     keyboard = private_help_panel(_)
-    await message.reply_text(_["help_2"], reply_markup=InlineKeyboardMarkup(keyboard))
+    await message.reply_text(
+        _["help_2"],
+        reply_markup=InlineKeyboardMarkup(keyboard),
+    )
 
 
 @app.on_callback_query(filters.regex("help_callback") & ~BANNED_USERS)
 @languageCB
 async def helper_cb(client, CallbackQuery, _):
+    try:
+        await CallbackQuery.answer()
+    except Exception:
+        pass
     cb = CallbackQuery.data.strip().split(None, 1)[1]
     keyboard = help_back_markup(_)
-    text = helpers.HELP_16.format(app.name) if cb == "hb16" else getattr(helpers, f"HELP_{cb[2:]}")
-    await CallbackQuery.edit_message_text(text, reply_markup=keyboard)
+    if cb == "hb16":
+        text = helpers.HELP_16.format(app.name)
+    else:
+        text = getattr(helpers, f"HELP_{cb[2:]}", None)
+        if not text:
+            return
+    await _safe_edit(CallbackQuery, text, reply_markup=keyboard)
