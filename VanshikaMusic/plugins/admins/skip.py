@@ -1,16 +1,7 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
 from pyrogram import filters
@@ -20,10 +11,10 @@ import config
 from VanshikaMusic import LOGGER, YouTube, app
 from VanshikaMusic.core.call import (
     Vanshika,
-    _get_autoplay_track,
     _is_autoplay_enabled,
     _record_history,
     _safe_gen_thumb,
+    is_autoplay_busy,
 )
 from VanshikaMusic.misc import db
 from VanshikaMusic.utils.database import get_loop
@@ -38,6 +29,8 @@ from config import BANNED_USERS
 )
 @AdminRightsCheck
 async def skip(cli, message: Message, _, chat_id):
+    if is_autoplay_busy(chat_id):
+        return
     if not len(message.command) < 2:
         loop = await get_loop(chat_id)
         if loop != 0:
@@ -63,7 +56,10 @@ async def skip(cli, message: Message, _, chat_id):
                                     popped.get("vidid", ""),
                                     popped.get("title", ""),
                                 )
-                                await auto_clean(popped)
+                                try:
+                                    await auto_clean(popped)
+                                except Exception:
+                                    pass
                             if not check:
                                 try:
                                     await message.reply_text(
@@ -94,46 +90,33 @@ async def skip(cli, message: Message, _, chat_id):
                 _record_history(
                     chat_id, popped.get("vidid", ""), popped.get("title", "")
                 )
-                await auto_clean(popped)
+                try:
+                    await auto_clean(popped)
+                except Exception:
+                    pass
             if not check:
                 if popped and await _is_autoplay_enabled(
                     chat_id, popped.get("chat_id")
                 ):
-                    try:
-                        last_title = popped.get("title", "")
-                        last_vidid = popped.get("vidid", "")
-                        next_track = await _get_autoplay_track(
-                            chat_id, last_title, last_vidid
-                        )
-                        if next_track:
-                            next_vid, next_title, next_dur, next_sec = next_track
-                            db.setdefault(chat_id, []).append(
-                                {
-                                    "title": next_title,
-                                    "dur": next_dur,
-                                    "streamtype": popped.get("streamtype", "audio"),
-                                    "by": "🔁 ᴀᴜᴛᴏᴘʟᴀʏ",
-                                    "chat_id": popped.get("chat_id", chat_id),
-                                    "file": f"vid_{next_vid}",
-                                    "vidid": next_vid,
-                                    "seconds": next_sec,
-                                    "played": 0,
-                                }
-                            )
-                            check = db.get(chat_id)
-                    except Exception as e:
-                        LOGGER(__name__).warning(f"Skip autoplay error: {e}")
-                if not check:
-                    await message.reply_text(
-                        text=_["admin_6"].format(
-                            message.from_user.mention, message.chat.title
-                        ),
-                        reply_markup=close_markup(_),
+                    played_ok = await Vanshika.trigger_autoplay(
+                        chat_id=chat_id,
+                        original_chat_id=popped.get("chat_id", chat_id),
+                        popped=popped,
+                        _=_,
+                        reply_msg=message,
                     )
-                    try:
-                        return await Vanshika.stop_stream(chat_id)
-                    except:
+                    if played_ok:
                         return
+                await message.reply_text(
+                    text=_["admin_6"].format(
+                        message.from_user.mention, message.chat.title
+                    ),
+                    reply_markup=close_markup(_),
+                )
+                try:
+                    return await Vanshika.stop_stream(chat_id)
+                except:
+                    return
         except Exception as e:
             LOGGER(__name__).warning(f"Skip command error: {e}")
             try:
