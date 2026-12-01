@@ -58,19 +58,28 @@ async def init():
         await Vanshika.stream_call("https://te.legra.ph/file/29f784eb49d230ab62e9e.mp4")
     except NoActiveGroupCall:
         LOGGER("VanshikaMusic").error(
-            "Please turn on the videochat of your log group\channel.\n\nStopping Bot..."
+            "Please turn on the videochat of your log group/channel.\n\nStopping Bot..."
         )
         exit()
     except:
         pass
     await Vanshika.decorators()
     LOGGER("VanshikaMusic").info(
-        "\x41\x76\x69\x61\x78\x20\x4d\x75\x73\x69\x63\x20\x53\x74\x61\x72\x74\x65\x64\x20\x53\x75\x63\x63\x65\x73\x73\x66\x75\x6c\x6c\x79\x2e\x0a\x0a\x44\x6f\x6e\x27\x74\x20\x66\x6f\x72\x67\x65\x74\x20\x74\x6f\x20\x76\x69\x73\x69\x74\x20\x40\x41\x76\x69\x61\x78\x4f\x66\x66\x69\x63\x69\x61\x6c"
+        "\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "   ⚡ 𝗩𝗔𝗡𝗦𝗛𝗜𝗞𝗔 𝗠𝗨𝗦𝗜𝗖 𝗕𝗢𝗧 ⚡\n"
+        "──────────────────────────────\n"
+        "𝗠𝗔𝗗𝗘 𝗕𝗬 𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦 𝗕𝗢𝗧𝗦 𝗥𝗢𝗡𝗔𝗞\n"
+        "──────────────────────────────\n"
+        " ▸ 𝗦𝗧𝗔𝗧𝗨𝗦  : 𝗢𝗡𝗟𝗜𝗡𝗘 & 𝗥𝗘𝗔𝗗𝗬\n"
+        " ▸ 𝗥𝗘𝗣𝗢    : 𝗩𝗔𝗡𝗦𝗛𝗜𝗞𝗔_𝗠𝗨𝗦𝗜𝗖\n"
+        " ▸ 𝗚𝗜𝗧𝗛𝗨𝗕  : 𝗠𝗬𝗦𝗧𝗘𝗥𝗜𝗢𝗨𝗦𝗕𝗢𝗧𝗦\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     )
     await idle()
     await app.stop()
     await userbot.stop()
-    LOGGER("VanshikaMusic").info("Stopping Vanshika Music Bot...")
+    LOGGER("VanshikaMusic").info("𝗦𝗧𝗢𝗣𝗣𝗜𝗡𝗚 𝗩𝗔𝗡𝗦𝗛𝗜𝗞𝗔 𝗠𝗨𝗦𝗜𝗖 𝗕𝗢𝗧...")
 
 
 if __name__ == "__main__":
