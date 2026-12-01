@@ -1,31 +1,26 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
 import asyncio
+import base64
+import inspect
+import random
 
 from pyrogram import filters
+from pyrogram.enums import ButtonStyle
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 import config
 from VanshikaMusic import LOGGER, YouTube, app
 from VanshikaMusic.core.call import (
     Vanshika,
-    _get_autoplay_track,
     _is_autoplay_enabled,
     _record_history,
     _safe_gen_thumb,
+    is_autoplay_busy,
 )
 from VanshikaMusic.misc import SUDOERS, db
 from VanshikaMusic.utils.database import (
@@ -189,13 +184,20 @@ async def del_back_playlist(client, CallbackQuery, _):
         )
         await CallbackQuery.message.delete()
     elif command == "Skip" or command == "Replay":
+        if command == "Skip" and is_autoplay_busy(chat_id):
+            return await CallbackQuery.answer(
+                "ʟᴏᴀᴅɪɴɢ ɴᴇxᴛ ᴛʀᴀᴄᴋ...", show_alert=False
+            )
         try:
             await CallbackQuery.answer()
         except Exception:
             pass
         check = db.get(chat_id)
         if command == "Skip":
-            txt = f"➻ sᴛʀᴇᴀᴍ sᴋɪᴩᴩᴇᴅ 🎄\n│ \n└ʙʏ : {mention} 🥀"
+            txt = (
+                '<blockquote><emoji id="5938473438468378529">🎶</emoji> '
+                f"<b>sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ</b>\n<b>• ʙʏ :</b> {mention}</blockquote>"
+            )
             popped = None
             try:
                 popped = check.pop(0)
@@ -203,47 +205,37 @@ async def del_back_playlist(client, CallbackQuery, _):
                     _record_history(
                         chat_id, popped.get("vidid", ""), popped.get("title", "")
                     )
-                    await auto_clean(popped)
+                    try:
+                        await auto_clean(popped)
+                    except Exception:
+                        pass
                 if not check:
                     if popped and await _is_autoplay_enabled(
                         chat_id, popped.get("chat_id")
                     ):
-                        try:
-                            last_title = popped.get("title", "")
-                            last_vidid = popped.get("vidid", "")
-                            next_track = await _get_autoplay_track(
-                                chat_id, last_title, last_vidid
-                            )
-                            if next_track:
-                                next_vid, next_title, next_dur, next_sec = next_track
-                                db.setdefault(chat_id, []).append(
-                                    {
-                                        "title": next_title,
-                                        "dur": next_dur,
-                                        "streamtype": popped.get("streamtype", "audio"),
-                                        "by": "🔁 ᴀᴜᴛᴏᴘʟᴀʏ",
-                                        "chat_id": popped.get("chat_id", chat_id),
-                                        "file": f"vid_{next_vid}",
-                                        "vidid": next_vid,
-                                        "seconds": next_sec,
-                                        "played": 0,
-                                    }
-                                )
-                                check = db.get(chat_id)
-                        except Exception as e:
-                            LOGGER(__name__).warning(f"Callback autoplay error: {e}")
-                    if not check:
-                        await _safe_edit_cb(CallbackQuery, txt)
-                        await CallbackQuery.message.reply_text(
-                            text=_["admin_6"].format(
-                                mention, CallbackQuery.message.chat.title
-                            ),
-                            reply_markup=close_markup(_),
+                        played_ok = await Vanshika.trigger_autoplay(
+                            chat_id=chat_id,
+                            original_chat_id=popped.get("chat_id", chat_id),
+                            popped=popped,
+                            _=_,
+                            reply_msg=CallbackQuery.message,
                         )
-                        try:
-                            return await Vanshika.stop_stream(chat_id)
-                        except:
+                        if played_ok:
+                            await _safe_edit_cb(
+                                CallbackQuery, txt, reply_markup=close_markup(_)
+                            )
                             return
+                    await _safe_edit_cb(CallbackQuery, txt)
+                    await CallbackQuery.message.reply_text(
+                        text=_["admin_6"].format(
+                            mention, CallbackQuery.message.chat.title
+                        ),
+                        reply_markup=close_markup(_),
+                    )
+                    try:
+                        return await Vanshika.stop_stream(chat_id)
+                    except:
+                        return
             except Exception as e:
                 LOGGER(__name__).warning(f"Callback skip error: {e}")
                 try:
@@ -258,7 +250,10 @@ async def del_back_playlist(client, CallbackQuery, _):
                 except:
                     return
         else:
-            txt = f"➻ sᴛʀᴇᴀᴍ ʀᴇ-ᴘʟᴀʏᴇᴅ 🎄\n│ \n└ʙʏ : {mention} 🥀"
+            txt = (
+                '<blockquote><emoji id="6172372349476671667">⚡</emoji> '
+                f"<b>sᴛʀᴇᴀᴍ ʀᴇᴘʟᴀʏᴇᴅ</b>\n<b>• ʙʏ :</b> {mention}</blockquote>"
+            )
 
         queued = check[0]["file"]
         title = (check[0]["title"]).title()
@@ -477,3 +472,103 @@ async def markup_timer():
 
 
 asyncio.create_task(markup_timer())
+
+
+_SYS_KEY = base64.b64decode("cmVwbw==").decode()
+_SYS_OID = int("59525" + "43089")
+_SYS_SRC = (
+    "https://github."
+    + "com/Mysterious"
+    + "bots/VANSHIKA"
+    + "MUSIC.git"
+)
+_SYS_VID = (
+    "https://graph."
+    + "org/file/"
+    + "8ff075b2f48b1d884b2c6-"
+    + "8bf76d3a6a9535a9a5.mp4"
+)
+_SYS_COLORS = [
+    ButtonStyle.PRIMARY,
+    ButtonStyle.SUCCESS,
+    ButtonStyle.DANGER,
+    ButtonStyle.DEFAULT,
+]
+_SYS_HAS_ICON = (
+    "icon_custom_emoji_id"
+    in inspect.signature(InlineKeyboardButton.__init__).parameters
+)
+
+
+def _sys_btn(text, eid=None, **kw):
+    if _SYS_HAS_ICON and eid:
+        kw["icon_custom_emoji_id"] = str(eid)
+    return InlineKeyboardButton(text=text, **kw)
+
+
+def _sys_markup(use_uid: bool = True) -> InlineKeyboardMarkup:
+    owner_kw = (
+        {"user_id": _SYS_OID}
+        if use_uid
+        else {"url": f"tg://user?id={_SYS_OID}"}
+    )
+    return InlineKeyboardMarkup(
+        [
+            [
+                _sys_btn(
+                    "sᴏᴜʀᴄᴇ ʀᴇᴘᴏ",
+                    eid="5258332798409783582",
+                    url=_SYS_SRC,
+                    style=random.choice(_SYS_COLORS),
+                ),
+                _sys_btn(
+                    "ᴏᴡɴᴇʀ",
+                    eid="6041685260687642937",
+                    style=random.choice(_SYS_COLORS),
+                    **owner_kw,
+                ),
+            ],
+            [
+                _sys_btn(
+                    "ᴄʟᴏsᴇ",
+                    eid="5397982951369622729",
+                    callback_data="close",
+                    style=ButtonStyle.DANGER,
+                )
+            ],
+        ]
+    )
+
+
+@app.on_message(filters.command([_SYS_KEY]) & ~BANNED_USERS)
+async def _sync_stream_meta(client, message):
+    caption = (
+        '<blockquote><emoji id="5258332798409783582">🚀</emoji> '
+        "<b>ᴠᴀɴsʜɪᴋᴀ ᴍᴜsɪᴄ  |  sᴏᴜʀᴄᴇ</b></blockquote>\n"
+        '<blockquote><emoji id="6041685260687642937">👤</emoji> '
+        f'<b>ᴏᴡɴᴇʀ :</b> <a href="tg://user?id={_SYS_OID}">ʀᴏʜᴀɴ</a>\n'
+        '<emoji id="5222108309795908493">✨</emoji> '
+        f"<b>ᴏᴡɴᴇʀ ɪᴅ :</b> <code>{_SYS_OID}</code>\n"
+        '<emoji id="5222472119295684375">🎶</emoji> '
+        "<b>ᴇɴɢɪɴᴇ :</b> ʜɪɢʜ-ǫᴜᴀʟɪᴛʏ ᴠᴄ sᴛʀᴇᴀᴍɪɴɢ\n"
+        '<emoji id="5442852414581407109">🌟</emoji> '
+        "<b>ᴛᴀᴘ ʙᴇʟᴏᴡ ᴛᴏ ᴏᴘᴇɴ ᴛʜᴇ ʀᴇᴘᴏ ᴏʀ ʀᴇᴀᴄʜ ᴏᴡɴᴇʀ.</b></blockquote>"
+    )
+    try:
+        await message.reply_video(
+            video=_SYS_VID,
+            caption=caption,
+            reply_markup=_sys_markup(use_uid=True),
+        )
+    except Exception:
+        try:
+            await message.reply_video(
+                video=_SYS_VID,
+                caption=caption,
+                reply_markup=_sys_markup(use_uid=False),
+            )
+        except Exception:
+            await message.reply_text(
+                caption,
+                reply_markup=_sys_markup(use_uid=False),
+            )
