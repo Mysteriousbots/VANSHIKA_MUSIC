@@ -26,7 +26,8 @@ from config import BANNED_USERS
 vclog_db = mongodb.vclogger
 
 _VC_MEMBERS = {}
-_USER_MENTION_CACHE = {}
+_USER_INFO_CACHE = {}
+_CHAT_UNAME_CACHE = {}
 
 _HAS_ICON = (
     "icon_custom_emoji_id"
@@ -70,11 +71,16 @@ async def _is_admin(chat_id: int, user_id: int) -> bool:
 
 def _vclog_text(mode: bool) -> str:
     status = "ᴇɴᴀʙʟᴇᴅ" if mode else "ᴅɪsᴀʙʟᴇᴅ"
+    icon = (
+        '<emoji id="5084979757905347540">✅</emoji>'
+        if mode
+        else '<emoji id="5116151848855667552">🚫</emoji>'
+    )
     return (
         '<blockquote><emoji id="6152351737383493164">🎧</emoji> '
         "<b>ᴠᴄ ʟᴏɢɢᴇʀ</b>\n\n"
-        "sᴇɴᴅs ᴀ ᴄʟᴇᴀɴ ᴘʀᴇᴍɪᴜᴍ ᴀʟᴇʀᴛ ᴡʜᴇɴ sᴏᴍᴇᴏɴᴇ ᴊᴏɪɴs ᴏʀ ʟᴇᴀᴠᴇs ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ.\n\n"
-        f"<b>• sᴛᴀᴛᴜs :</b> <code>{status}</code></blockquote>"
+        "sᴇɴᴅs ᴄʟᴇᴀɴ ᴀʟᴇʀᴛs ᴡʜᴇɴ ᴍᴇᴍʙᴇʀs ᴊᴏɪɴ ᴏʀ ʟᴇᴀᴠᴇ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ.\n\n"
+        f"{icon} <b>sᴛᴀᴛᴜs :</b> <code>{status}</code></blockquote>"
     )
 
 
@@ -84,7 +90,7 @@ def _vclog_markup(chat_id: int, mode: bool) -> InlineKeyboardMarkup:
             [
                 _btn(
                     text="ᴠᴄ ʟᴏɢɢᴇʀ : ᴏɴ" if mode else "ᴠᴄ ʟᴏɢɢᴇʀ : ᴏꜰꜰ",
-                    eid="5222108309795908493" if mode else "5377377257356537351",
+                    eid="5084979757905347540" if mode else "5116151848855667552",
                     callback_data=f"vclog_toggle|{chat_id}",
                     style=ButtonStyle.SUCCESS if mode else ButtonStyle.DANGER,
                 )
@@ -92,7 +98,7 @@ def _vclog_markup(chat_id: int, mode: bool) -> InlineKeyboardMarkup:
             [
                 _btn(
                     text="ᴄʟᴏsᴇ",
-                    eid="5397982951369622729",
+                    eid="5122933683820430249",
                     callback_data="close",
                     style=ButtonStyle.DEFAULT,
                 )
@@ -109,19 +115,54 @@ async def _auto_delete(msg: Message, delay: int = 8):
         pass
 
 
-async def _get_mention(user_id: int) -> str:
+async def _get_user_meta(chat_id: int, user_id: int):
     uid = int(user_id)
-    if uid in _USER_MENTION_CACHE:
-        return _USER_MENTION_CACHE[uid]
+    mention = _USER_INFO_CACHE.get(uid)
+    if not mention:
+        try:
+            user = await app.get_users(uid)
+            mention = user.mention
+        except Exception:
+            mention = f'<a href="tg://user?id={uid}">ᴜsᴇʀ</a>'
+        if len(_USER_INFO_CACHE) > 500:
+            _USER_INFO_CACHE.clear()
+        _USER_INFO_CACHE[uid] = mention
+
+    role = "ᴍᴇᴍʙᴇʀ"
     try:
-        user = await app.get_users(uid)
-        mention = user.mention
+        member = await app.get_chat_member(chat_id, uid)
+        if member.status == ChatMemberStatus.OWNER:
+            role = "ᴏᴡɴᴇʀ"
+        elif member.status == ChatMemberStatus.ADMINISTRATOR:
+            role = "ᴀᴅᴍɪɴ"
     except Exception:
-        mention = f'<a href="tg://user?id={uid}">ᴜsᴇʀ</a>'
-    if len(_USER_MENTION_CACHE) > 500:
-        _USER_MENTION_CACHE.clear()
-    _USER_MENTION_CACHE[uid] = mention
-    return mention
+        pass
+    return mention, role
+
+
+async def _join_vc_markup(chat_id: int):
+    uname = _CHAT_UNAME_CACHE.get(chat_id)
+    if uname is None:
+        try:
+            chat = await app.get_chat(chat_id)
+            uname = chat.username or ""
+        except Exception:
+            uname = ""
+        _CHAT_UNAME_CACHE[chat_id] = uname
+    if not uname:
+        return None
+    return InlineKeyboardMarkup(
+        [
+            [
+                _btn(
+                    text="ᴊᴏɪɴ ᴠᴄ",
+                    eid="5174924430442234980",
+                    url=f"https://t.me/{uname}?videochat",
+                    style=ButtonStyle.SUCCESS,
+                )
+            ]
+        ]
+    )
 
 
 def _get_skip_ids() -> set:
@@ -140,8 +181,8 @@ def _get_skip_ids() -> set:
 async def vclogger_cmd(client, message: Message):
     if not message.from_user or not await _is_admin(message.chat.id, message.from_user.id):
         return await message.reply_text(
-            '<blockquote><emoji id="5386534612962915793">🥷</emoji> '
-            "<b>ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴠᴄ ʟᴏɢɢᴇʀ.</b></blockquote>"
+            '<emoji id="5116116063188157350">🥷</emoji> '
+            "<b>ᴏɴʟʏ ᴀᴅᴍɪɴs ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴠᴄ ʟᴏɢɢᴇʀ.</b>"
         )
 
     chat_id = message.chat.id
@@ -194,8 +235,9 @@ async def vc_started_handler(client, message: Message):
         return
     try:
         msg = await message.reply_text(
-            '<blockquote><emoji id="5258500422393415126">🎤</emoji> '
-            "<b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ sᴛᴀʀᴛᴇᴅ</b></blockquote>"
+            '<emoji id="5116508099213001597">🚨</emoji> '
+            "<b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ɪs ɴᴏᴡ ʟɪᴠᴇ</b> "
+            '<emoji id="5172834782823842584">✨</emoji>'
         )
         asyncio.create_task(_auto_delete(msg, 8))
     except Exception:
@@ -209,8 +251,9 @@ async def vc_ended_handler(client, message: Message):
         return
     try:
         msg = await message.reply_text(
-            '<blockquote><emoji id="5377377257356537351">🌙</emoji> '
-            "<b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ᴇɴᴅᴇᴅ</b></blockquote>"
+            '<emoji id="5116477497571017377">💤</emoji> '
+            "<b>ᴠᴏɪᴄᴇ ᴄʜᴀᴛ ᴇɴᴅᴇᴅ</b> "
+            '<emoji id="4916035479855432890">🌙</emoji>'
         )
         asyncio.create_task(_auto_delete(msg, 8))
     except Exception:
@@ -230,8 +273,9 @@ async def vc_invited_handler(client, message: Message):
     invited = ", ".join(u.mention for u in users[:5])
     try:
         msg = await message.reply_text(
-            '<blockquote><emoji id="5463298868387012237">🫂</emoji> '
-            f"<b>{inviter} ɪɴᴠɪᴛᴇᴅ {invited} ᴛᴏ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ.</b></blockquote>"
+            '<emoji id="5463298868387012237">🫂</emoji> '
+            f"<b>{inviter}</b> ɪɴᴠɪᴛᴇᴅ <b>{invited}</b> ᴛᴏ ᴠᴄ "
+            '<emoji id="5084613633418199991">🦋</emoji>'
         )
         asyncio.create_task(_auto_delete(msg, 8))
     except Exception:
@@ -280,26 +324,37 @@ async def _vc_participant_watcher():
                     left = prev_ids - current_ids
                     _VC_MEMBERS[chat_id] = current_ids
 
-                    for uid in list(joined)[:3]:
-                        mention = await _get_mention(uid)
-                        try:
-                            sent = await app.send_message(
-                                target_chat,
-                                '<blockquote><emoji id="6152351737383493164">🎧</emoji> '
-                                f"<b>{mention} ᴊᴏɪɴᴇᴅ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ.</b></blockquote>",
+                    if joined:
+                        join_btn = await _join_vc_markup(target_chat)
+                        for uid in list(joined)[:3]:
+                            mention, role = await _get_user_meta(target_chat, uid)
+                            text = (
+                                '<emoji id="5116414868357907335">🔥</emoji> '
+                                "<b>ᴊᴏɪɴᴇᴅ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ</b>\n"
+                                '<emoji id="5084613633418199991">🦋</emoji> '
+                                f"<b>ᴜsᴇʀ :</b> {mention}\n"
+                                '<emoji id="5172834782823842584">✨</emoji> '
+                                f"<b>ɪᴅ :</b> <code>{uid}</code>  |  <b>ʀᴏʟᴇ :</b> {role}"
                             )
-                            asyncio.create_task(_auto_delete(sent, 8))
-                        except Exception:
-                            pass
+                            try:
+                                sent = await app.send_message(
+                                    target_chat,
+                                    text,
+                                    reply_markup=join_btn,
+                                )
+                                asyncio.create_task(_auto_delete(sent, 8))
+                            except Exception:
+                                pass
 
                     for uid in list(left)[:3]:
-                        mention = await _get_mention(uid)
+                        mention, _role = await _get_user_meta(target_chat, uid)
+                        text = (
+                            '<emoji id="4916035479855432890">🌙</emoji> '
+                            f"{mention} <b>ʟᴇꜰᴛ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ</b> "
+                            '<emoji id="4904862405902730286">🕊️</emoji>'
+                        )
                         try:
-                            sent = await app.send_message(
-                                target_chat,
-                                '<blockquote><emoji id="5377377257356537351">🌙</emoji> '
-                                f"<b>{mention} ʟᴇꜰᴛ ᴛʜᴇ ᴠᴏɪᴄᴇ ᴄʜᴀᴛ.</b></blockquote>",
-                            )
+                            sent = await app.send_message(target_chat, text)
                             asyncio.create_task(_auto_delete(sent, 8))
                         except Exception:
                             pass
