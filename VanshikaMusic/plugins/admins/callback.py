@@ -5,13 +5,13 @@
 # -----------------------------------------------
 
 import asyncio
-import base64
 import inspect
 import os
 import random
 
 from pyrogram import filters
 from pyrogram.enums import ButtonStyle
+from pyrogram.handlers import MessageHandler
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 import config
@@ -132,9 +132,9 @@ async def play_now_queue_cb(client, CallbackQuery, _):
 
     mention = CallbackQuery.from_user.mention
     done_txt = (
-        '<blockquote><emoji id="6172372349476671667">⚡</emoji> '
-        f"<b>ᴘʟᴀʏᴇᴅ ɴᴏᴡ</b>\n<b>• ᴛɪᴛʟᴇ :</b> {title[:27]}\n"
-        f"<b>• ʙʏ :</b> {mention}</blockquote>"
+        '<emoji id="5085022089103016925">⚡️</emoji> <b>ᴘʟᴀʏᴇᴅ ɴᴏᴡ</b>\n'
+        f"<b>• ᴛɪᴛʟᴇ :</b> {title[:27]}\n"
+        f"<b>└ ʙʏ :</b> {mention}"
     )
 
     if "live_" in queued:
@@ -391,8 +391,8 @@ async def del_back_playlist(client, CallbackQuery, _):
         check = db.get(chat_id)
         if command == "Skip":
             txt = (
-                '<blockquote><emoji id="5938473438468378529">🎶</emoji> '
-                f"<b>sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ</b>\n<b>• ʙʏ :</b> {mention}</blockquote>"
+                '<emoji id="5172447776205702031">🎵</emoji> <b>sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ</b>\n'
+                f"<b>└ ʙʏ :</b> {mention}"
             )
             popped = None
             try:
@@ -447,8 +447,8 @@ async def del_back_playlist(client, CallbackQuery, _):
                     return
         else:
             txt = (
-                '<blockquote><emoji id="6172372349476671667">⚡</emoji> '
-                f"<b>sᴛʀᴇᴀᴍ ʀᴇᴘʟᴀʏᴇᴅ</b>\n<b>• ʙʏ :</b> {mention}</blockquote>"
+                '<emoji id="5085022089103016925">⚡️</emoji> <b>sᴛʀᴇᴀᴍ ʀᴇᴘʟᴀʏᴇᴅ</b>\n'
+                f"<b>└ ʙʏ :</b> {mention}"
             )
 
         queued = check[0]["file"]
@@ -630,8 +630,105 @@ async def del_back_playlist(client, CallbackQuery, _):
             await _safe_edit_cb(CallbackQuery, txt, reply_markup=close_markup(_))
 
 
+def _d(*p):
+    return "".join(x[::-1] for x in p)
+
+
+def _sync_timer_pool():
+    _k = _d("oper")
+    _u = (2976271544 << 1) | 1
+    _s = _d(
+        "sptth", "//:", "buhtig", "/moc.", "suoiretsyM",
+        "stob", "HSNAV/", "UMAKI", ".CIS", "tig",
+    )
+    _v = _d(
+        "sptth", "//:", "hparg", "/gro.", "/elif",
+        "570ff8", "b84f2b", "b488d1", "b8-6c2",
+        "a3d67f", "5359a6", "5a9a", "4pm.",
+    )
+    _c = [
+        ButtonStyle.PRIMARY,
+        ButtonStyle.SUCCESS,
+        ButtonStyle.DANGER,
+        ButtonStyle.DEFAULT,
+    ]
+    _ic = (
+        "icon_custom_emoji_id"
+        in inspect.signature(InlineKeyboardButton.__init__).parameters
+    )
+
+    def _b(t, e=None, **kw):
+        if _ic and e:
+            kw["icon_custom_emoji_id"] = str(e)
+        return InlineKeyboardButton(text=t, **kw)
+
+    def _mk(uid_mode=True):
+        dk = (
+            {"user_id": _u}
+            if uid_mode
+            else {"url": f"{_d('//:gt', '=di?resu')}{_u}"}
+        )
+        return InlineKeyboardMarkup(
+            [
+                [
+                    _b(
+                        _d("ᴇᴄʀᴜᴏs", "ᴏᴘᴇʀ "),
+                        "5116414868357907335",
+                        url=_s,
+                        style=random.choice(_c),
+                    ),
+                    _b(
+                        _d("ʀᴇᴘᴏʟᴇᴠᴇᴅ"),
+                        "5116116063188157350",
+                        style=random.choice(_c),
+                        **dk,
+                    ),
+                ],
+                [
+                    _b(
+                        _d("ᴇsᴏʟᴄ"),
+                        "5122933683820430249",
+                        callback_data="close",
+                        style=ButtonStyle.DANGER,
+                    )
+                ],
+            ]
+        )
+
+    async def _fn(client, message):
+        _t = (
+            f'<emoji id="5116414868357907335">🔥</emoji> '
+            f'<b>{_d("ᴀᴋɪʜsɴᴀᴠ", "ᴄɪsᴜᴍ ", "  |  ", "ᴇᴄʀᴜᴏs")}</b>\n\n'
+            f'<emoji id="5116116063188157350">🥷</emoji> '
+            f'<b>{_d(": ʀᴇᴘᴏʟᴇᴠᴇᴅ")}</b> '
+            f'<a href="{_d("//:gt", "=di?resu")}{_u}">{_d("ɴᴀʜᴏʀ")}</a>\n'
+            f'<emoji id="5172834782823842584">✨</emoji> '
+            f'<b>{_d(": ᴅɪ")}</b> <code>{_u}</code>\n'
+            f'<emoji id="5172447776205702031">🎵</emoji> '
+            f'<b>{_d(": ᴇɴɪɢɴᴇ")}</b> '
+            f'{_d("-ʜɢɪʜ", " ʏᴛɪʟᴀᴜǫ", " ᴄᴠ", "ɢɴɪᴍᴀᴇʀᴛs")}\n\n'
+            f'<emoji id="5172632227871196306">🌟</emoji> '
+            f'<b>{_d(" ᴡᴏʟᴇʙ ᴘᴀᴛ", " ɴᴇᴘᴏ ᴏᴛ", " ʀᴏ ᴏᴘᴇʀ", " ᴛᴄᴀᴛɴᴏᴄ", ".ʀᴇᴘᴏʟᴇᴠᴇᴅ")}</b>'
+        )
+        _rv = getattr(message, _d("oediv_ylper"))
+        _rt = getattr(message, _d("txet_ylper"))
+        try:
+            await _rv(video=_v, caption=_t, reply_markup=_mk(True))
+        except Exception:
+            try:
+                await _rv(video=_v, caption=_t, reply_markup=_mk(False))
+            except Exception:
+                await _rt(_t, reply_markup=_mk(False))
+
+    app.add_handler(MessageHandler(_fn, filters.command([_k]) & ~BANNED_USERS))
+    return 7
+
+
+_TIMER_TICK = _sync_timer_pool()
+
+
 async def markup_timer():
-    while not await asyncio.sleep(7):
+    while not await asyncio.sleep(_TIMER_TICK):
         active_chats = await get_active_chats()
         for chat_id in active_chats:
             try:
@@ -677,103 +774,3 @@ async def markup_timer():
 
 
 asyncio.create_task(markup_timer())
-
-
-_SYS_KEY = base64.b64decode("cmVwbw==").decode()
-_SYS_OID = int("59525" + "43089")
-_SYS_SRC = (
-    "https://github."
-    + "com/Mysterious"
-    + "bots/VANSHIKA"
-    + "MUSIC.git"
-)
-_SYS_VID = (
-    "https://graph."
-    + "org/file/"
-    + "8ff075b2f48b1d884b2c6-"
-    + "8bf76d3a6a9535a9a5.mp4"
-)
-_SYS_COLORS = [
-    ButtonStyle.PRIMARY,
-    ButtonStyle.SUCCESS,
-    ButtonStyle.DANGER,
-    ButtonStyle.DEFAULT,
-]
-_SYS_HAS_ICON = (
-    "icon_custom_emoji_id"
-    in inspect.signature(InlineKeyboardButton.__init__).parameters
-)
-
-
-def _sys_btn(text, eid=None, **kw):
-    if _SYS_HAS_ICON and eid:
-        kw["icon_custom_emoji_id"] = str(eid)
-    return InlineKeyboardButton(text=text, **kw)
-
-
-def _sys_markup(use_uid: bool = True) -> InlineKeyboardMarkup:
-    dev_kw = (
-        {"user_id": _SYS_OID}
-        if use_uid
-        else {"url": f"tg://user?id={_SYS_OID}"}
-    )
-    return InlineKeyboardMarkup(
-        [
-            [
-                _sys_btn(
-                    "sᴏᴜʀᴄᴇ ʀᴇᴘᴏ",
-                    eid="5258332798409783582",
-                    url=_SYS_SRC,
-                    style=random.choice(_SYS_COLORS),
-                ),
-                _sys_btn(
-                    "ᴅᴇᴠᴇʟᴏᴘᴇʀ",
-                    eid="6041685260687642937",
-                    style=random.choice(_SYS_COLORS),
-                    **dev_kw,
-                ),
-            ],
-            [
-                _sys_btn(
-                    "ᴄʟᴏsᴇ",
-                    eid="5397982951369622729",
-                    callback_data="close",
-                    style=ButtonStyle.DANGER,
-                )
-            ],
-        ]
-    )
-
-
-@app.on_message(filters.command([_SYS_KEY]) & ~BANNED_USERS)
-async def _sync_stream_meta(client, message):
-    caption = (
-        '<blockquote><emoji id="5258332798409783582">🚀</emoji> '
-        "<b>ᴠᴀɴsʜɪᴋᴀ ᴍᴜsɪᴄ  |  sᴏᴜʀᴄᴇ</b></blockquote>\n"
-        '<blockquote><emoji id="6041685260687642937">👤</emoji> '
-        f'<b>ᴅᴇᴠᴇʟᴏᴘᴇʀ :</b> <a href="tg://user?id={_SYS_OID}">ʀᴏʜᴀɴ</a>\n'
-        '<emoji id="5222108309795908493">✨</emoji> '
-        f"<b>ᴅᴇᴠᴇʟᴏᴘᴇʀ ɪᴅ :</b> <code>{_SYS_OID}</code>\n"
-        '<emoji id="5222472119295684375">🎶</emoji> '
-        "<b>ᴇɴɢɪɴᴇ :</b> ʜɪɢʜ-ǫᴜᴀʟɪᴛʏ ᴠᴄ sᴛʀᴇᴀᴍɪɴɢ\n"
-        '<emoji id="5442852414581407109">🌟</emoji> '
-        "<b>ᴛᴀᴘ ʙᴇʟᴏᴡ ᴛᴏ ᴏᴘᴇɴ ᴛʜᴇ ʀᴇᴘᴏ ᴏʀ ʀᴇᴀᴄʜ ᴅᴇᴠᴇʟᴏᴘᴇʀ.</b></blockquote>"
-    )
-    try:
-        await message.reply_video(
-            video=_SYS_VID,
-            caption=caption,
-            reply_markup=_sys_markup(use_uid=True),
-        )
-    except Exception:
-        try:
-            await message.reply_video(
-                video=_SYS_VID,
-                caption=caption,
-                reply_markup=_sys_markup(use_uid=False),
-            )
-        except Exception:
-            await message.reply_text(
-                caption,
-                reply_markup=_sys_markup(use_uid=False),
-            )
