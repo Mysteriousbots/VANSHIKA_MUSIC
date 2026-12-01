@@ -1,16 +1,7 @@
 # -----------------------------------------------
 # 🔸 VanshikaMusic Project
-# 🔹 Developed & Maintained by: Ronak (https://github.com/Mysteriousbots)
-# 💬 Telegram: @Oyeronak (https://t.me/Oyeronak)
+# 🔹 Developed & Maintained by: Rohan (https://github.com/Mysteriousbots)
 # 📅 Copyright © 2026 – All Rights Reserved
-#
-# 📖 License:
-# This source code is open for educational and non-commercial use ONLY.
-# You are required to retain this credit in all copies or substantial portions of this file.
-# Commercial use, redistribution, or removal of this notice is strictly prohibited
-# without prior written permission from the author.
-#
-# ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
 import inspect
@@ -48,7 +39,7 @@ def help_pannel(_, START: Union[bool, int] = None):
     first = [
         _btn(
             text=_["CLOSE_BUTTON"],
-            emoji_id="5397982951369622729",
+            emoji_id="5122933683820430249",
             callback_data="close",
             style=ButtonStyle.DANGER,
         )
@@ -56,7 +47,7 @@ def help_pannel(_, START: Union[bool, int] = None):
     second = [
         _btn(
             text=_["BACK_BUTTON"],
-            emoji_id="5890925363067886150",
+            emoji_id="4904862405902730286",
             callback_data="settingsback_helper",
             style=auto_color(),
         ),
@@ -67,19 +58,19 @@ def help_pannel(_, START: Union[bool, int] = None):
             [
                 _btn(
                     text=_["H_B_1"],
-                    emoji_id="5386534612962915793",
+                    emoji_id="5116116063188157350",
                     callback_data="help_callback hb1",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_2"],
-                    emoji_id="6032608126480421344",
+                    emoji_id="5084979757905347540",
                     callback_data="help_callback hb2",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_3"],
-                    emoji_id="5258079378159453410",
+                    emoji_id="5116380246626534280",
                     callback_data="help_callback hb3",
                     style=auto_color(),
                 ),
@@ -87,19 +78,19 @@ def help_pannel(_, START: Union[bool, int] = None):
             [
                 _btn(
                     text=_["H_B_4"],
-                    emoji_id="5397982951369622729",
+                    emoji_id="5116151848855667552",
                     callback_data="help_callback hb4",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_5"],
-                    emoji_id="5335005820138564214",
+                    emoji_id="5125286720308249351",
                     callback_data="help_callback hb5",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_6"],
-                    emoji_id="5258500422393415126",
+                    emoji_id="5118744200921219799",
                     callback_data="help_callback hb6",
                     style=auto_color(),
                 ),
@@ -107,19 +98,19 @@ def help_pannel(_, START: Union[bool, int] = None):
             [
                 _btn(
                     text=_["H_B_7"],
-                    emoji_id="5341357711697134290",
+                    emoji_id="5116309444090661129",
                     callback_data="help_callback hb7",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_8"],
-                    emoji_id="5936088245560419529",
+                    emoji_id="5134438483867206614",
                     callback_data="help_callback hb8",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_9"],
-                    emoji_id="5246734896356936944",
+                    emoji_id="4904936030232117798",
                     callback_data="help_callback hb9",
                     style=auto_color(),
                 ),
@@ -127,19 +118,19 @@ def help_pannel(_, START: Union[bool, int] = None):
             [
                 _btn(
                     text=_["H_B_10"],
-                    emoji_id="5258332798409783582",
+                    emoji_id="5121007227779416740",
                     callback_data="help_callback hb10",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_11"],
-                    emoji_id="5222472119295684375",
+                    emoji_id="5172447776205702031",
                     callback_data="help_callback hb11",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_12"],
-                    emoji_id="5463321769152636818",
+                    emoji_id="5084613633418199991",
                     callback_data="help_callback hb12",
                     style=auto_color(),
                 ),
@@ -147,19 +138,19 @@ def help_pannel(_, START: Union[bool, int] = None):
             [
                 _btn(
                     text=_["H_B_13"],
-                    emoji_id="6172372349476671667",
+                    emoji_id="5085022089103016925",
                     callback_data="help_callback hb13",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_14"],
-                    emoji_id="5334665104677941170",
+                    emoji_id="5222472119295684375",
                     callback_data="help_callback hb14",
                     style=auto_color(),
                 ),
                 _btn(
                     text=_["H_B_15"],
-                    emoji_id="6152351737383493164",
+                    emoji_id="5116414868357907335",
                     callback_data="help_callback hb15",
                     style=auto_color(),
                 ),
@@ -176,7 +167,7 @@ def help_back_markup(_):
             [
                 _btn(
                     text=_["BACK_BUTTON"],
-                    emoji_id="5890925363067886150",
+                    emoji_id="4904862405902730286",
                     callback_data="settings_back_helper",
                     style=auto_color(),
                 ),
@@ -191,7 +182,7 @@ def private_help_panel(_):
         [
             _btn(
                 text=_["S_B_4"],
-                emoji_id="5222108309795908493",
+                emoji_id="5172834782823842584",
                 url=f"https://t.me/{app.username}?start=help",
                 style=auto_color(),
             ),
