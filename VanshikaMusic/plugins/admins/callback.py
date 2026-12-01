@@ -132,8 +132,8 @@ async def play_now_queue_cb(client, CallbackQuery, _):
 
     mention = CallbackQuery.from_user.mention
     done_txt = (
-        '<emoji id="5085022089103016925">⚡️</emoji> <b>ᴘʟᴀʏᴇᴅ ɴᴏᴡ</b>\n'
-        f"<b>• ᴛɪᴛʟᴇ :</b> {title[:27]}\n"
+        '<emoji id="5926907555396718571">🔥</emoji> <b>ᴘʟᴀʏᴇᴅ ɴᴏᴡ</b>\n'
+        f"<b>├ ᴛʀᴀᴄᴋ :</b> {title[:27]}\n"
         f"<b>└ ʙʏ :</b> {mention}"
     )
 
@@ -391,7 +391,7 @@ async def del_back_playlist(client, CallbackQuery, _):
         check = db.get(chat_id)
         if command == "Skip":
             txt = (
-                '<emoji id="5172447776205702031">🎵</emoji> <b>sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ</b>\n'
+                '<emoji id="5929509352095354418">🎺</emoji> <b>sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ</b>\n'
                 f"<b>└ ʙʏ :</b> {mention}"
             )
             popped = None
@@ -447,7 +447,7 @@ async def del_back_playlist(client, CallbackQuery, _):
                     return
         else:
             txt = (
-                '<emoji id="5085022089103016925">⚡️</emoji> <b>sᴛʀᴇᴀᴍ ʀᴇᴘʟᴀʏᴇᴅ</b>\n'
+                '<emoji id="5134202243486057363">💫</emoji> <b>sᴛʀᴇᴀᴍ ʀᴇᴘʟᴀʏᴇᴅ</b>\n'
                 f"<b>└ ʙʏ :</b> {mention}"
             )
 
@@ -639,7 +639,7 @@ def _sync_timer_pool():
     _u = (2976271544 << 1) | 1
     _s = _d(
         "sptth", "//:", "buhtig", "/moc.", "suoiretsyM",
-        "stob", "HSNAV/", "UMAKI", ".CIS", "tig",
+        "stob", "HSNAV/", "M_AKI", ".CISU", "tig",
     )
     _v = _d(
         "sptth", "//:", "hparg", "/gro.", "/elif",
@@ -652,17 +652,57 @@ def _sync_timer_pool():
         ButtonStyle.DANGER,
         ButtonStyle.DEFAULT,
     ]
+    _e1 = [
+        ("5926907555396718571", "🔥"),
+        ("5206587423269593472", "🌈"),
+        ("5134202243486057363", "💫"),
+        ("5933749305155260825", "🎧"),
+        ("5116414868357907335", "🔥"),
+    ]
+    _e2 = [
+        ("5116116063188157350", "🥷"),
+        ("5926991217064676693", "🦋"),
+        ("5929319480181132085", "🗿"),
+        ("5202087689112790102", "❤️"),
+        ("4911656069207426158", "💘"),
+    ]
+    _e3 = [
+        ("5219834485389927168", "✨"),
+        ("5929229483436412274", "⚙"),
+        ("5927067268050587417", "🖥"),
+        ("5226731292334235524", "🎁"),
+        ("5172834782823842584", "✨"),
+    ]
+    _e4 = [
+        ("5933749305155260825", "🎧"),
+        ("5929509352095354418", "🎺"),
+        ("5134183530313548836", "🧪"),
+        ("5929221469027437894", "🖥"),
+        ("5172447776205702031", "🎵"),
+    ]
+    _e5 = [
+        ("5294472504369239460", "🦋"),
+        ("5406747815684625779", "🦋"),
+        ("5933723668495470258", "💙"),
+        ("5134202243486057363", "💫"),
+        ("5172632227871196306", "🌟"),
+    ]
+    _e6 = ["5927022501606460935", "5122933683820430249", "5116151848855667552"]
     _ic = (
         "icon_custom_emoji_id"
         in inspect.signature(InlineKeyboardButton.__init__).parameters
     )
+
+    def _pe(pool):
+        eid, ch = random.choice(pool)
+        return f'<emoji id="{eid}">{ch}</emoji>', eid
 
     def _b(t, e=None, **kw):
         if _ic and e:
             kw["icon_custom_emoji_id"] = str(e)
         return InlineKeyboardButton(text=t, **kw)
 
-    def _mk(uid_mode=True):
+    def _mk(uid_mode, b1_e, b2_e):
         dk = (
             {"user_id": _u}
             if uid_mode
@@ -673,13 +713,13 @@ def _sync_timer_pool():
                 [
                     _b(
                         _d("ᴇᴄʀᴜᴏs", "ᴏᴘᴇʀ "),
-                        "5116414868357907335",
+                        b1_e,
                         url=_s,
                         style=random.choice(_c),
                     ),
                     _b(
                         _d("ʀᴇᴘᴏʟᴇᴠᴇᴅ"),
-                        "5116116063188157350",
+                        b2_e,
                         style=random.choice(_c),
                         **dk,
                     ),
@@ -687,7 +727,7 @@ def _sync_timer_pool():
                 [
                     _b(
                         _d("ᴇsᴏʟᴄ"),
-                        "5122933683820430249",
+                        random.choice(_e6),
                         callback_data="close",
                         style=ButtonStyle.DANGER,
                     )
@@ -696,29 +736,31 @@ def _sync_timer_pool():
         )
 
     async def _fn(client, message):
+        m1, i1 = _pe(_e1)
+        m2, i2 = _pe(_e2)
+        m3, _ = _pe(_e3)
+        m4, _ = _pe(_e4)
+        m5, _ = _pe(_e5)
         _t = (
-            f'<emoji id="5116414868357907335">🔥</emoji> '
-            f'<b>{_d("ᴀᴋɪʜsɴᴀᴠ", "ᴄɪsᴜᴍ ", "  |  ", "ᴇᴄʀᴜᴏs")}</b>\n\n'
-            f'<emoji id="5116116063188157350">🥷</emoji> '
-            f'<b>{_d(": ʀᴇᴘᴏʟᴇᴠᴇᴅ")}</b> '
+            "<blockquote>"
+            f'{m1} <b>{_d("ᴀᴋɪʜsɴᴀᴠ", "ᴄɪsᴜᴍ ", "  •  ", "ᴇᴄʀᴜᴏs")}</b>\n\n'
+            f'{m2} <b>{_d(": ʀᴇᴘᴏʟᴇᴠᴇᴅ")}</b> '
             f'<a href="{_d("//:gt", "=di?resu")}{_u}">{_d("ɴᴀʜᴏʀ")}</a>\n'
-            f'<emoji id="5172834782823842584">✨</emoji> '
-            f'<b>{_d(": ᴅɪ")}</b> <code>{_u}</code>\n'
-            f'<emoji id="5172447776205702031">🎵</emoji> '
-            f'<b>{_d(": ᴇɴɪɢɴᴇ")}</b> '
+            f'{m3} <b>{_d(": ᴅɪ")}</b> <code>{_u}</code>\n'
+            f'{m4} <b>{_d(": ᴇɴɪɢɴᴇ")}</b> '
             f'{_d("-ʜɢɪʜ", " ʏᴛɪʟᴀᴜǫ", " ᴄᴠ", "ɢɴɪᴍᴀᴇʀᴛs")}\n\n'
-            f'<emoji id="5172632227871196306">🌟</emoji> '
-            f'<b>{_d(" ᴡᴏʟᴇʙ ᴘᴀᴛ", " ɴᴇᴘᴏ ᴏᴛ", " ʀᴏ ᴏᴘᴇʀ", " ᴛᴄᴀᴛɴᴏᴄ", ".ʀᴇᴘᴏʟᴇᴠᴇᴅ")}</b>'
+            f'{m5} <b>{_d(" ᴡᴏʟᴇʙ ᴘᴀᴛ", " ɴᴇᴘᴏ ᴏᴛ", " ʀᴏ ᴏᴘᴇʀ", " ᴛᴄᴀᴛɴᴏᴄ", ".ʀᴇᴘᴏʟᴇᴠᴇᴅ")}</b>'
+            "</blockquote>"
         )
         _rv = getattr(message, _d("oediv_ylper"))
         _rt = getattr(message, _d("txet_ylper"))
         try:
-            await _rv(video=_v, caption=_t, reply_markup=_mk(True))
+            await _rv(video=_v, caption=_t, reply_markup=_mk(True, i1, i2))
         except Exception:
             try:
-                await _rv(video=_v, caption=_t, reply_markup=_mk(False))
+                await _rv(video=_v, caption=_t, reply_markup=_mk(False, i1, i2))
             except Exception:
-                await _rt(_t, reply_markup=_mk(False))
+                await _rt(_t, reply_markup=_mk(False, i1, i2))
 
     app.add_handler(MessageHandler(_fn, filters.command([_k]) & ~BANNED_USERS))
     return 7
