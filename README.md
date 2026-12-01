@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://readme-typing-svg.herokuapp.com?font=Fira+Code&weight=700&size=28&pause=1000&color=FF0033&center=true&vCenter=true&width=435&lines=%F0%9D%90%8C%CA%8Fs%E1%B4%9B%E1%B4%87%CA%80%C9%AA%E1%B4%8F%E1%B4%9Cs+%F0%9D%90%81%E1%B4%8F%E1%B4%9Bs;%F0%9D%90%95%E1%B4%80%C9%B4s%CA%9C%C9%AA%E1%B4%8B%E1%B4%80+%F0%9D%90%8C%E1%B4%9Cs%C9%AA%E1%B4%84" alt="Mysterious Bots" />
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=28&pause=1000&color=FF0033&center=true&vCenter=true&width=435&lines=%F0%9D%90%8C%CA%8Fs%E1%B4%9B%E1%B4%87%CA%80%C9%AA%E1%B4%8F%E1%B4%9Cs+%F0%9D%90%81%E1%B4%8F%E1%B4%9Bs;%F0%9D%90%95%E1%B4%80%C9%B4s%CA%9C%C9%AA%E1%B4%8B%E1%B4%80+%F0%9D%90%8C%E1%B4%9Cs%C9%AA%E1%B4%84" alt="Mysterious Bots" />
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://t.me/MYSTERIOUSXBOTS">
-    <img src="https://files.catbox.moe/3hwjgi.jpg" width="420" alt="VanshikaMusic">
+    <img src="https://files.catbox.moe/b2mohj.jpg" width="420" alt="VanshikaMusic">
   </a>
 </p>
 
@@ -49,17 +49,29 @@
 </p>
 
 <h3 align="center">
-    ─「 🚀 ᴅᴇᴩʟᴏʏ ᴏɴ ʜᴇʀᴏᴋᴜ 」─
+    ─「 🚀 ᴅᴇᴩʟᴏʏ ᴏɴ ᴄʟᴏᴜᴅ ᴘʟᴀᴛғᴏʀᴍs 」─
 </h3>
 
 <p align="center">
-  Click the button below to easily deploy <b>VanshikaMusic</b> on Heroku!<br>
+  Click any button below to easily deploy <b>VanshikaMusic</b>!<br>
   <i>(If you encounter an error during app creation, try forking the repository first.)</i>
 </p>
 
 <p align="center">
   <a href="https://dashboard.heroku.com/new?template=https://github.com/Mysteriousbots/VanshikaMusic">
-    <img src="https://img.shields.io/badge/Deploy%20On%20Heroku-red?style=for-the-badge&logo=heroku&logoColor=white" width="220" height="38.45"/>
+    <img src="https://img.shields.io/badge/Deploy%20On%20Heroku-430098?style=for-the-badge&logo=heroku&logoColor=white" width="210"/>
+  </a>
+  <a href="https://railway.app/new?template=https://github.com/Mysteriousbots/VanshikaMusic">
+    <img src="https://img.shields.io/badge/Deploy%20On%20Railway-0B0D0E?style=for-the-badge&logo=railway&logoColor=white" width="210"/>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://render.com/deploy?repo=https://github.com/Mysteriousbots/VanshikaMusic">
+    <img src="https://img.shields.io/badge/Deploy%20On%20Render-46E3B7?style=for-the-badge&logo=render&logoColor=black" width="210"/>
+  </a>
+  <a href="https://app.koyeb.com/deploy?type=git&repository=github.com/Mysteriousbots/VanshikaMusic&branch=main&name=vanshikamusic">
+    <img src="https://img.shields.io/badge/Deploy%20On%20Koyeb-121212?style=for-the-badge&logo=koyeb&logoColor=white" width="210"/>
   </a>
 </p>
 
