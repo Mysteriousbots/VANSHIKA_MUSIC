@@ -58,7 +58,7 @@ def get_autoplay_cache(chat_id: int) -> bool:
 def autoplay_inline_button(chat_id: int) -> InlineKeyboardButton:
     enabled = get_autoplay_cache(chat_id)
     return InlineKeyboardButton(
-        text=" ᴀᴜᴛᴏᴘʟᴀʏ : ᴏɴ" if enabled else " ᴀᴜᴛᴏᴘʟᴀʏ : ᴏꜰꜰ",
+        text=" ᴀᴘʟᴀʏ: ᴏɴ" if enabled else " ᴀᴘʟᴀʏ: ᴏꜰꜰ",
         callback_data=f"autoplay_toggle|{chat_id}",
         style=ButtonStyle.SUCCESS if enabled else ButtonStyle.DANGER,
         icon_custom_emoji_id=EMOJI_ON if enabled else EMOJI_OFF,
@@ -99,25 +99,25 @@ def stream_markup_timer(_, chat_id, played, dur):
     percentage = (played_sec / duration_sec) * 100
     umm = math.floor(percentage)
     if 0 < umm <= 10:
-        bar = "♬—————————"
+        bar = "—————————"
     elif 10 < umm < 20:
-        bar = "—♬————————"
+        bar = "—♡————————"
     elif 20 <= umm < 30:
-        bar = "——♬———————"
+        bar = "——♡———————"
     elif 30 <= umm < 40:
-        bar = "———♬——————"
+        bar = "———♡——————"
     elif 40 <= umm < 50:
-        bar = "————♬—————"
+        bar = "————♡—————"
     elif 50 <= umm < 60:
-        bar = "—————♬————"
+        bar = "—————♡————"
     elif 60 <= umm < 70:
-        bar = "——————♬———"
+        bar = "——————♡———"
     elif 70 <= umm < 80:
-        bar = "———————♬——"
+        bar = "———————♡——"
     elif 80 <= umm < 95:
-        bar = "————————♬—"
+        bar = "————————♡—"
     else:
-        bar = "—————————♬"
+        bar = "—————————♡"
 
     buttons = [
         [
@@ -136,11 +136,9 @@ def stream_markup_timer(_, chat_id, played, dur):
             InlineKeyboardButton(text="▢", callback_data=f"ADMIN Stop|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SKULL),
         ],
         [
-            InlineKeyboardButton(text="⪻ -𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
-            InlineKeyboardButton(text="𝟸𝟶+ ⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
-        ],
-        [
+            InlineKeyboardButton(text="⪻-𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
             autoplay_inline_button(chat_id),
+            InlineKeyboardButton(text="𝟸𝟶+⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
         ],
         [
             InlineKeyboardButton(
@@ -165,10 +163,8 @@ def stream_markup(_, chat_id):
         ],
         [
             InlineKeyboardButton(text="⪻ -𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
-            InlineKeyboardButton(text="𝟸𝟶+ ⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
-        ],
-        [
             autoplay_inline_button(chat_id),
+            InlineKeyboardButton(text="𝟸𝟶+ ⪼", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
         ],
         [
             InlineKeyboardButton(
