@@ -24,10 +24,10 @@ import aiohttp
 
 API_URL = os.environ.get("SHRUTI_API_URL", "https://api.shrutibots.in")
 
-API_KEY = os.environ.get("SHRUTI_API_KEY", "ShrutiBotsliY6k1MDfhIDFM1HJFys")
+API_KEY = os.environ.get("SHRUTI_API_KEY", "ShrutiBotsB7PYjf5OOYNSf24rBlS3")
 
 DOWNLOAD_DIR = "downloads"
-CACHE_CHANNEL = int(os.environ.get("CACHE_CHANNEL", "-1003932573662"))
+CACHE_CHANNEL = int(os.environ.get("CACHE_CHANNEL", "-1005847596309"))
 
 
 def time_to_seconds(time):
