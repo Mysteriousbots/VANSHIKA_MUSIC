@@ -142,7 +142,7 @@ def stream_markup_timer(_, chat_id, played, dur):
         [
             InlineKeyboardButton(text="20", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=SB),
             autoplay_inline_button(chat_id),
-            InlineKeyboardButton(text="20", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=SF),
+            InlineKeyboardButton(text="20<emoji id=\"5215570025246647271\">✨</emoji>", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=SF),
         ],
         [
             InlineKeyboardButton(
