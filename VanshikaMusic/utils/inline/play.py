@@ -145,7 +145,7 @@ def stream_markup_timer(_, chat_id, played, dur):
                 text=_["CLOSE_BUTTON"],
                 callback_data="close",
                 style=ButtonStyle.DANGER,
-                icon_custom_emoji_id=EMOJI_SKULL,
+                icon_custom_emoji_id=EMOJI_SKULLL,
             )
         ],
     ]
