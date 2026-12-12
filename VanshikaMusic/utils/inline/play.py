@@ -27,7 +27,7 @@ COLOR_STYLES = [
     ButtonStyle.DANGER,
 ]
 
-COLOURS_STYLE = [
+COLORS_STYLES = [
     ButtonStyle.DEFAULT,
 ]
 
