@@ -39,6 +39,10 @@ EMOJI_SNOW = 5807945302124012062     # ❄️
 EMOJI_SKULL = 5807842691060341877    # 💀
 EMOJI_BOOM = 5219901967916084166     # 💥
 EMOJI_SKULLL = 5967355281057779430
+APON = 5229216287397273955
+APOFF = 5229045394943536392
+SB = 5215728741468104877
+SF = 5215570025246647271
 
 AUTOPLAY_CACHE = {}
 
@@ -58,10 +62,10 @@ def get_autoplay_cache(chat_id: int) -> bool:
 def autoplay_inline_button(chat_id: int) -> InlineKeyboardButton:
     enabled = get_autoplay_cache(chat_id)
     return InlineKeyboardButton(
-        text=" ᴀᴘʟᴀʏ: ᴏɴ" if enabled else " ᴀᴘʟᴀʏ: ᴏꜰꜰ",
+        text="ᴀᴘ" if enabled else "ᴀᴘ",
         callback_data=f"autoplay_toggle|{chat_id}",
         style=ButtonStyle.SUCCESS if enabled else ButtonStyle.DANGER,
-        icon_custom_emoji_id=EMOJI_ON if enabled else EMOJI_OFF,
+        icon_custom_emoji_id=APON if enabled else APOFF,
     )
 
 
@@ -136,9 +140,9 @@ def stream_markup_timer(_, chat_id, played, dur):
             InlineKeyboardButton(text="", callback_data=f"ADMIN Stop|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SKULL),
         ],
         [
-            InlineKeyboardButton(text="‹-𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
+            InlineKeyboardButton(text="20", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=SB),
             autoplay_inline_button(chat_id),
-            InlineKeyboardButton(text="𝟸𝟶+›", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
+            InlineKeyboardButton(text="20", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=SF),
         ],
         [
             InlineKeyboardButton(
@@ -162,9 +166,9 @@ def stream_markup(_, chat_id):
             InlineKeyboardButton(text="▢", callback_data=f"ADMIN Stop|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SKULL),
         ],
         [
-            InlineKeyboardButton(text="‹-𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_SNOW),
+            InlineKeyboardButton(text="‹-𝟸𝟶", callback_data=f"seek_backward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=SB),
             autoplay_inline_button(chat_id),
-            InlineKeyboardButton(text="𝟸𝟶+›", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=EMOJI_BOLT),
+            InlineKeyboardButton(text="𝟸𝟶+›", callback_data=f"seek_forward_20|{chat_id}", style=auto_color(), icon_custom_emoji_id=SF),
         ],
         [
             InlineKeyboardButton(
