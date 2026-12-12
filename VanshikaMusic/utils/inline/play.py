@@ -25,7 +25,6 @@ COLOR_STYLES = [
     ButtonStyle.PRIMARY,
     ButtonStyle.SUCCESS,
     ButtonStyle.DANGER,
-    ButtonStyle.DEFAULT,
 ]
 
 # Premium Custom Emoji IDs
@@ -33,12 +32,13 @@ EMOJI_ON = 5219899949281453881       # ✅
 EMOJI_OFF = 5222400230133081714      # 💔
 EMOJI_MUSIC = 5222472119295684375    # 🎶
 EMOJI_MIC = 5258500422393415126      # 🎤
-EMOJI_SPARKLE = 5222108309795908493  # ✨
-EMOJI_FIRE = 5222148368955877900     # 🔥
-EMOJI_BOLT = 5219943216781995020     # ⚡
-EMOJI_SNOW = 5219672809936006424     # ❄️
-EMOJI_SKULL = 5357592447557848986    # 💀
+EMOJI_SPARKLE = 5805406692984232989  # ✨
+EMOJI_FIRE = 5248995135781363257     # 🔥
+EMOJI_BOLT = 5807414083388971488     # ⚡
+EMOJI_SNOW = 5807945302124012062     # ❄️
+EMOJI_SKULL = 5807842691060341877    # 💀
 EMOJI_BOOM = 5219901967916084166     # 💥
+EMOJI_SKULL = 5967355281057779430
 
 AUTOPLAY_CACHE = {}
 
@@ -171,7 +171,7 @@ def stream_markup(_, chat_id):
                 text=_["CLOSE_BUTTON"],
                 callback_data="close",
                 style=ButtonStyle.DANGER,
-                icon_custom_emoji_id=EMOJI_SKULL,
+                icon_custom_emoji_id=EMOJI_SKULLL,
             )
         ],
     ]
