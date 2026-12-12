@@ -27,6 +27,10 @@ COLOR_STYLES = [
     ButtonStyle.DANGER,
 ]
 
+COLOURS_STYLE = [
+    ButtonStyle.DEFAULT,
+]
+
 # Premium Custom Emoji IDs
 EMOJI_ON = 5219899949281453881       # ✅
 EMOJI_OFF = 5222400230133081714      # 💔
@@ -48,7 +52,7 @@ AUTOPLAY_CACHE = {}
 
 
 def auto_color():
-    return random.choice(COLOR_STYLES)
+    return random.choice(COLORS_STYLES)
 
 
 def set_autoplay_cache(chat_id: int, enabled: bool):
