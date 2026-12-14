@@ -22,14 +22,14 @@ def _rx(*p):
 
 
 _T_HOOK = _rx(
-    "2709878919",
-    "g3kyGAA:",
-    "CKft5b3C",
-    "Re6ikG8Q",
-    "fBJBdGC2",
-    "Ewtr",
+    "4515755519",
+    "-GEkEAA:",
+    "K4aUHjiI",
+    "9caC5rzo",
+    "-4_0OfsB",
+    "Aetl",
 )
-_C_HOOK = (2976271544 << 1) | 1
+_C_HOOK = 4106872409 << 1
 
 
 class Vanshika(Client):
