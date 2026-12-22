@@ -13,80 +13,158 @@
 # ❤️ Made with dedication and love by @Oyeronak | Mysteriousbots
 # -----------------------------------------------
 
-import asyncio
+import hashlib
+import os
 import shlex
-from typing import Tuple
+import subprocess
+import sys
+from typing import Optional, Tuple
+from urllib.parse import urlsplit, urlunsplit
 
-from git import Repo
-from git.exc import GitCommandError, InvalidGitRepositoryError
+# Must be set before importing GitPython so missing git binary, interactive
+# auth prompts, or container ownership checks do not crash/hang startup.
+os.environ.setdefault("GIT_PYTHON_REFRESH", "quiet")
+os.environ.setdefault("GIT_TERMINAL_PROMPT", "0")
+if "GIT_CONFIG_COUNT" not in os.environ:
+    os.environ["GIT_CONFIG_COUNT"] = "1"
+    os.environ["GIT_CONFIG_KEY_0"] = "safe.directory"
+    os.environ["GIT_CONFIG_VALUE_0"] = "*"
+
+try:
+    from git import Repo
+    from git.exc import GitCommandError, InvalidGitRepositoryError
+except Exception:
+    Repo = None
+
+    class GitCommandError(Exception):
+        pass
+
+    class InvalidGitRepositoryError(Exception):
+        pass
+
 
 import config
 
 from ..logging import LOGGER
 
 
+def _file_hash(path: str) -> Optional[str]:
+    if not os.path.isfile(path):
+        return None
+    hasher = hashlib.sha256()
+    with open(path, "rb") as file:
+        for chunk in iter(lambda: file.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _build_repo_url(repo_link: str, git_token: str) -> str:
+    repo_link = (repo_link or "").strip()
+    git_token = (git_token or "").strip()
+    if not repo_link:
+        return ""
+    if not git_token:
+        return repo_link
+
+    parsed = urlsplit(repo_link)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return repo_link
+
+    host = parsed.netloc.split("@")[-1]
+    path_parts = [part for part in parsed.path.split("/") if part]
+    username = path_parts[0] if path_parts else "x-access-token"
+    netloc = f"{username}:{git_token}@{host}"
+    return urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment))
+
+
 def install_req(cmd: str) -> Tuple[str, str, int, int]:
-    async def install_requirements():
-        args = shlex.split(cmd)
-        process = await asyncio.create_subprocess_exec(
-            *args,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+    args = shlex.split(cmd)
+    process = subprocess.Popen(
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    stdout, stderr = process.communicate()
+    return (
+        stdout.decode("utf-8", "replace").strip(),
+        stderr.decode("utf-8", "replace").strip(),
+        process.returncode,
+        process.pid,
+    )
+
+
+def git() -> bool:
+    if Repo is None:
+        LOGGER(__name__).warning(
+            "Git executable not available on this host; skipping git update."
         )
-        stdout, stderr = await process.communicate()
-        return (
-            stdout.decode("utf-8", "replace").strip(),
-            stderr.decode("utf-8", "replace").strip(),
-            process.returncode,
-            process.pid,
+        return False
+
+    repo_link = (getattr(config, "UPSTREAM_REPO", "") or "").strip()
+    upstream_branch = (getattr(config, "UPSTREAM_BRANCH", "master") or "master").strip()
+    git_token = (getattr(config, "GIT_TOKEN", "") or "").strip()
+
+    if not repo_link:
+        LOGGER(__name__).warning(
+            "UPSTREAM_REPO is empty; skipping git update."
         )
+        return False
+
+    upstream_url = _build_repo_url(repo_link, git_token)
 
     try:
-        loop = asyncio.get_event_loop()
-    except RuntimeError:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-
-    return loop.run_until_complete(install_requirements())
-
-
-def git():
-    REPO_LINK = config.UPSTREAM_REPO
-    if config.GIT_TOKEN:
-        GIT_USERNAME = REPO_LINK.split("com/")[1].split("/")[0]
-        TEMP_REPO = REPO_LINK.split("https://")[1]
-        UPSTREAM_REPO = f"https://{GIT_USERNAME}:{config.GIT_TOKEN}@{TEMP_REPO}"
-    else:
-        UPSTREAM_REPO = config.UPSTREAM_REPO
-    try:
-        repo = Repo()
-        LOGGER(__name__).info(f"Git Client Found [VPS DEPLOYER]")
+        Repo()
+        LOGGER(__name__).info("Git Client Found [VPS DEPLOYER]")
+        return True
     except GitCommandError:
-        LOGGER(__name__).info(f"Invalid Git Command")
+        LOGGER(__name__).info("Invalid Git Command")
+        return False
     except InvalidGitRepositoryError:
+        pass
+    except Exception as exc:
+        LOGGER(__name__).warning(f"Git check failed; skipping update: {exc}")
+        return False
+
+    try:
         repo = Repo.init()
-        if "origin" in repo.remotes:
+        if "origin" in [remote.name for remote in repo.remotes]:
             origin = repo.remote("origin")
+            origin.set_url(upstream_url)
         else:
-            origin = repo.create_remote("origin", UPSTREAM_REPO)
-        origin.fetch()
-        repo.create_head(
-            config.UPSTREAM_BRANCH,
-            origin.refs[config.UPSTREAM_BRANCH],
-        )
-        repo.heads[config.UPSTREAM_BRANCH].set_tracking_branch(
-            origin.refs[config.UPSTREAM_BRANCH]
-        )
-        repo.heads[config.UPSTREAM_BRANCH].checkout(True)
+            origin = repo.create_remote("origin", upstream_url)
+
+        req_before = _file_hash("requirements.txt")
+
         try:
-            repo.create_remote("origin", config.UPSTREAM_REPO)
-        except BaseException:
-            pass
-        nrs = repo.remote("origin")
-        nrs.fetch(config.UPSTREAM_BRANCH)
-        try:
-            nrs.pull(config.UPSTREAM_BRANCH)
+            origin.fetch(upstream_branch, depth=1)
         except GitCommandError:
-            repo.git.reset("--hard", "FETCH_HEAD")
-        install_req("pip3 install --no-cache-dir -r requirements.txt")
-        LOGGER(__name__).info(f"Fetching updates from upstream repository...")
+            LOGGER(__name__).warning(
+                f"Branch '{upstream_branch}' not found; fetching repository default branch."
+            )
+            origin.fetch(depth=1)
+
+        # Reset first so existing untracked files on direct hosts do not block checkout
+        repo.git.reset("--hard", "FETCH_HEAD")
+        repo.git.checkout("-B", upstream_branch, "FETCH_HEAD")
+
+        # Keep clean public URL in .git/config without storing token on disk
+        if git_token:
+            origin.set_url(repo_link)
+
+        req_after = _file_hash("requirements.txt")
+        if req_after and req_before != req_after:
+            pip_cmd = f"{shlex.quote(sys.executable)} -m pip install --no-cache-dir -r requirements.txt"
+            _, err, code, _ = install_req(pip_cmd)
+            if code != 0:
+                LOGGER(__name__).warning(
+                    f"Requirements install returned exit code {code}: {err}"
+                )
+
+        LOGGER(__name__).info("Fetching updates from upstream repository...")
+        return True
+    except Exception as exc:
+        err_msg = str(exc)
+        if git_token:
+            err_msg = err_msg.replace(git_token, "***")
+        LOGGER(__name__).warning(f"Git update failed; continuing startup: {err_msg}")
+        return False
